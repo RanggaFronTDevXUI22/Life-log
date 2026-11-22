@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model JournalTemplate {
+  id        Int                @id @default(autoincrement())
+  type      String             // daily | weekly | monthly | yearly
+  name      String
+  isActive  Boolean            @default(false)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  questions TemplateQuestion[]
+  entries   JournalEntry[]
+
+  @@index([type])
+}
+
+model TemplateQuestion {
+  id         Int             @id @default(autoincrement())
+  label      String
+  inputType  String          // short_text | long_text | date | select | mood
+  required   Boolean         @default(false)
+  options    String?         // daftar pilihan (JSON teks), khusus select
+  position   Int
+  templateId Int
+  template   JournalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  answers    JournalAnswer[]
+
+  @@index([templateId])
+}
+
+model JournalEntry {
+  id           Int              @id @default(autoincrement())
+  type         String           // daily | weekly | monthly | yearly
+  periodKey    String           // 2026-11-22 | 2026-W47 | 2026-11 | 2026
+  periodStart  String           // YYYY-MM-DD
+  periodEnd    String           // YYYY-MM-DD
+  status       String           @default("draft") // draft | final
+  templateName String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  templateId   Int?
+  template     JournalTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  answers      JournalAnswer[]
+
+  @@unique([type, periodKey])
+  @@index([periodStart])
+}
+
+model JournalAnswer {
+  id         Int               @id @default(autoincrement())
+  label      String            // salinan pertanyaan saat jurnal dibuat
+  inputType  String            // salinan
+  required   Boolean           @default(false) // salinan
+  options    String?           // salinan
+  position   Int               // salinan
+  value      String            @default("")
+  entryId    Int
+  entry      JournalEntry      @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  questionId Int?
+  question   TemplateQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([entryId])
+}
