@@ -7,6 +7,7 @@ const templateRoutes = require('./routes/templateRoutes');
 const journalRoutes = require('./routes/journalRoutes');
 const { periodFor } = require('./utils/periods');
 const { badRequest } = require('./utils/helpers');
+const statsRoutes = require('./routes/statsRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -24,6 +25,7 @@ app.use('/api', requireAuth);
 app.use('/api/templates', templateRoutes);
 
 app.use('/api/journals', journalRoutes);
+app.use('/api/stats', statsRoutes);
 app.get('/api/periods/:type/:date', (req, res, next) => {
   try {
     if (!['daily', 'weekly', 'monthly', 'yearly'].includes(req.params.type)) {

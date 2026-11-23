@@ -108,7 +108,8 @@ function periodFromKey(type, key) {
 }
 
 function todayStr() {
-  return fmt(new Date());
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 module.exports = { periodFor, periodFromKey, todayStr };
