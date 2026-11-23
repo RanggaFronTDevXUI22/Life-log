@@ -3,6 +3,10 @@ const express = require('express');
 const authRoutes = require('./routes/authRoutes');
 const requireAuth = require('./middlewares/requireAuth');
 const { notFound, errorHandler } = require('./middlewares/errorHandler');
+const templateRoutes = require('./routes/templateRoutes');
+const journalRoutes = require('./routes/journalRoutes');
+const { periodFor } = require('./utils/periods');
+const { badRequest } = require('./utils/helpers');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -17,7 +21,19 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api', requireAuth);
 
-// route data ditambahkan di task berikutnya, di bawah garis ini
+app.use('/api/templates', templateRoutes);
+
+app.use('/api/journals', journalRoutes);
+app.get('/api/periods/:type/:date', (req, res, next) => {
+  try {
+    if (!['daily', 'weekly', 'monthly', 'yearly'].includes(req.params.type)) {
+      throw badRequest('Jenis harus daily, weekly, monthly, atau yearly');
+    }
+    res.json(periodFor(req.params.type, req.params.date));
+  } catch (err) {
+    next(err);
+  }
+});
 
 app.use(notFound);
 app.use(errorHandler);
