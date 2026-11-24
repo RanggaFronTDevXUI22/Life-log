@@ -8,6 +8,8 @@ const journalRoutes = require('./routes/journalRoutes');
 const { periodFor } = require('./utils/periods');
 const { badRequest } = require('./utils/helpers');
 const statsRoutes = require('./routes/statsRoutes');
+const backupRoutes = require('./routes/backupRoutes');
+const { ensureDailyBackup } = require('./utils/backup');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -26,6 +28,7 @@ app.use('/api/templates', templateRoutes);
 
 app.use('/api/journals', journalRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/backups', backupRoutes);
 app.get('/api/periods/:type/:date', (req, res, next) => {
   try {
     if (!['daily', 'weekly', 'monthly', 'yearly'].includes(req.params.type)) {
@@ -42,4 +45,7 @@ app.use(errorHandler);
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`LifeLog jalan di http://localhost:${PORT}`);
+  ensureDailyBackup()
+    .then((name) => name && console.log(`Backup otomatis: ${name}`))
+    .catch((err) => console.error('Backup otomatis gagal:', err.message));
 });
