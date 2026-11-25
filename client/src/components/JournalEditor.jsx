@@ -4,7 +4,7 @@ import { useToast } from './ToastProvider'
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 
-function Field({ f, value, onChange }) {
+export function Field({ f, value, onChange }) {
   if (f.inputType === 'long_text') {
     return <textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)} className="input w-full" />
   }
