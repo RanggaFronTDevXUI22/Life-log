@@ -9,6 +9,7 @@ import Reflections from './pages/Reflections'
 import Stats from './pages/Stats'
 import Templates from './pages/Templates'
 import Backup from './pages/Backup'
+import Dashboard from './pages/Dashboard'
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route element={<MainLayout />}>
+              <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/" element={<Today />} />
               <Route path="/calendar" element={<Calendar />} />
               <Route path="/history" element={<History />} />

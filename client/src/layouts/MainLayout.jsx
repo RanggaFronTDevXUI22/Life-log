@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import api from '../api/client'
 
 const menus = [
+  { to: '/dashboard', label: 'Beranda', icon: '🏡' },
   { to: '/', label: 'Hari Ini', icon: '✍️' },
   { to: '/calendar', label: 'Kalender', icon: '📅' },
   { to: '/history', label: 'Riwayat', icon: '📖' },
