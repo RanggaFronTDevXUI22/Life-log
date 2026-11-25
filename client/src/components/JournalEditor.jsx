@@ -69,7 +69,17 @@ function JournalEditor({ type, date }) {
     [type]
   )
 
-  // Simpan sisa perubahan saat pindah halaman atau tanggal
+   useEffect(() => {
+    const warn = (e) => {
+      if (dirty.current) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+  
   useEffect(
     () => () => {
       clearTimeout(timer.current)
