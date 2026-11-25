@@ -25,12 +25,6 @@ function notFound(message) {
   return err;
 }
 
-function cleanValue(inputType, value) {
-  const v = typeof value === 'string' ? value.trim() : '';
-  if (v.length > 20000) throw badRequest('Jawaban terlalu panjang');
-  return v;
-}
-
 // Pastikan nilai sesuai jenis input; kosong selalu boleh
 function checkValueType(answer, value) {
   if (value === '') return;
@@ -110,6 +104,13 @@ async function getOne(req, res, next) {
   }
 }
 
+async function findEntry(type, periodKey) {
+  return prisma.journalEntry.findUnique({
+    where: { type_periodKey: { type, periodKey } },
+    include: withAnswers,
+  });
+}
+
 async function save(req, res, next) {
   try {
     const { type, periodKey } = req.params;
@@ -121,85 +122,109 @@ async function save(req, res, next) {
     }
 
     const status = req.body.status === 'final' ? 'final' : 'draft';
-    const incoming = req.body.answers;
-    if (!Array.isArray(incoming)) throw badRequest('answers harus berupa daftar');
+    if (!Array.isArray(req.body.answers)) throw badRequest('answers harus berupa daftar');
 
-    const existing = await prisma.journalEntry.findUnique({
-      where: { type_periodKey: { type, periodKey } },
-      include: withAnswers,
+    // 1. Periksa bentuk jawaban masuk, sebelum menyentuh database
+    const items = req.body.answers.map((item) => {
+      const position = item?.position;
+      if (!Number.isInteger(position)) {
+        throw badRequest('Setiap jawaban harus punya nomor pertanyaan (position)');
+      }
+      if (typeof item.value !== 'string') {
+        throw badRequest(`Jawaban nomor ${position} harus berupa teks`);
+      }
+      const value = item.value.trim();
+      if (value.length > 20000) throw badRequest('Jawaban terlalu panjang');
+      return { position, value };
     });
 
-    let entry = existing;
-
-    // Entri baru: salin pertanyaan dari template aktif (snapshot)
-    if (!entry) {
-      const tpl = await prisma.journalTemplate.findFirst({
+    // 2. Tentukan struktur pertanyaan: dari entri yang ada, atau dari template aktif
+    let existing = await findEntry(type, periodKey);
+    let template = null;
+    let structure;
+    if (existing) {
+      structure = existing.answers;
+    } else {
+      template = await prisma.journalTemplate.findFirst({
         where: { type, isActive: true },
         include: { questions: { orderBy: { position: 'asc' } } },
       });
-      if (!tpl) throw badRequest('Belum ada template aktif untuk jenis ini');
-
-      entry = await prisma.journalEntry.create({
-        data: {
-          type,
-          periodKey,
-          periodStart: period.periodStart,
-          periodEnd: period.periodEnd,
-          status: 'draft',
-          templateId: tpl.id,
-          templateName: tpl.name,
-          answers: {
-            create: tpl.questions.map((q) => ({
-              questionId: q.id,
-              label: q.label,
-              inputType: q.inputType,
-              required: q.required,
-              options: q.options,
-              position: q.position,
-              value: '',
-            })),
-          },
-        },
-        include: withAnswers,
-      });
+      if (!template) throw badRequest('Belum ada template aktif untuk jenis ini');
+      structure = template.questions;
     }
 
-    // Petakan jawaban masuk (berdasarkan position) ke jawaban milik entri ini
-    const byPosition = new Map(entry.answers.map((a) => [a.position, a]));
+    // 3. Validasi nilai terhadap struktur
+    const byPosition = new Map(structure.map((s) => [s.position, s]));
     const values = new Map();
-    for (const item of incoming) {
-      const answer = byPosition.get(item?.position);
-      if (!answer) throw badRequest(`Pertanyaan nomor ${item?.position} tidak ada di entri ini`);
-      const value = cleanValue(answer.inputType, item.value);
-      checkValueType(answer, value);
-      values.set(answer.id, value);
+    for (const { position, value } of items) {
+      const s = byPosition.get(position);
+      if (!s) throw badRequest(`Pertanyaan nomor ${position} tidak ada di entri ini`);
+      checkValueType(s, value);
+      values.set(position, value);
     }
-
-    // Nilai akhir tiap jawaban: yang baru dikirim, atau yang lama
-    const finalValue = (a) => (values.has(a.id) ? values.get(a.id) : a.value);
+    const current = (s) => (values.has(s.position) ? values.get(s.position) : existing ? s.value : '');
 
     if (status === 'final') {
-      const missing = entry.answers.filter((a) => a.required && finalValue(a) === '');
+      const missing = structure.filter((s) => s.required && current(s) === '');
       if (missing.length) {
-        throw badRequest(`Pertanyaan wajib belum diisi: ${missing.map((a) => a.label).join(', ')}`);
+        throw badRequest(`Pertanyaan wajib belum diisi: ${missing.map((s) => s.label).join(', ')}`);
       }
     }
 
-    await prisma.$transaction([
-      ...[...values].map(([id, value]) =>
-        prisma.journalAnswer.update({ where: { id }, data: { value } })
-      ),
-      prisma.journalEntry.update({
-        where: { id: entry.id },
-        data: { status: existing && existing.status === 'final' && status === 'draft' ? 'final' : status },
-      }),
-    ]);
+    // 4. Simpan. Entri baru dibuat sekali jalan bersama jawabannya.
+    async function update(entry) {
+      await prisma.$transaction([
+        ...entry.answers
+          .filter((a) => values.has(a.position))
+          .map((a) => prisma.journalAnswer.update({ where: { id: a.id }, data: { value: values.get(a.position) } })),
+        prisma.journalEntry.update({
+          where: { id: entry.id },
+          data: { status: entry.status === 'final' && status === 'draft' ? 'final' : status },
+        }),
+      ]);
+      return entry.id;
+    }
 
-    const saved = await prisma.journalEntry.findUnique({
-      where: { id: entry.id },
-      include: withAnswers,
-    });
-    res.status(existing ? 200 : 201).json(shapeEntry(saved));
+    let id;
+    let created = false;
+    if (existing) {
+      id = await update(existing);
+    } else {
+      try {
+        const e = await prisma.journalEntry.create({
+          data: {
+            type,
+            periodKey,
+            periodStart: period.periodStart,
+            periodEnd: period.periodEnd,
+            status,
+            templateId: template.id,
+            templateName: template.name,
+            answers: {
+              create: structure.map((q) => ({
+                questionId: q.id,
+                label: q.label,
+                inputType: q.inputType,
+                required: q.required,
+                options: q.options,
+                position: q.position,
+                value: values.get(q.position) ?? '',
+              })),
+            },
+          },
+        });
+        id = e.id;
+        created = true;
+      } catch (err) {
+        if (err.code !== 'P2002') throw err;
+        // Tab lain baru saja membuat entri ini: perbarui saja
+        existing = await findEntry(type, periodKey);
+        id = await update(existing);
+      }
+    }
+
+    const saved = await prisma.journalEntry.findUnique({ where: { id }, include: withAnswers });
+    res.status(created ? 201 : 200).json(shapeEntry(saved));
   } catch (err) {
     next(err);
   }
