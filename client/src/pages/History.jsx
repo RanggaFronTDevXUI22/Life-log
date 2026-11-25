@@ -5,6 +5,7 @@ import api, { getErrorMessage } from '../api/client'
 const TYPES = { '': 'Semua', daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan' }
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const empty = { type: '', search: '', from: '', to: '' }
+const PAGE = 20
 
 function monthName(key) {
   const [y, m] = key.split('-')
@@ -34,18 +35,25 @@ function snippetOf(e) {
 function History() {
   const [filter, setFilter] = useState(empty)
   const [items, setItems] = useState([])
+  const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  async function fetchPage(offset) {
+    const params = { limit: PAGE + 1, offset }
+    Object.entries(filter).forEach(([k, v]) => { if (v) params[k] = v })
+    const res = await api.get('/journals', { params })
+    return { list: res.data.slice(0, PAGE), hasMore: res.data.length > PAGE }
+  }
 
   useEffect(() => {
     const t = setTimeout(async () => {
       try {
         setLoading(true)
         setError('')
-        const params = {}
-        Object.entries(filter).forEach(([k, v]) => { if (v) params[k] = v })
-        const res = await api.get('/journals', { params })
-        setItems(res.data.filter((e) => e.answers.some((a) => a.value !== '')))
+        const { list, hasMore } = await fetchPage(0)
+        setItems(list)
+        setMore(hasMore)
       } catch (err) {
         setError(getErrorMessage(err))
       } finally {
@@ -54,6 +62,16 @@ function History() {
     }, 300)
     return () => clearTimeout(t)
   }, [filter])
+
+  async function loadMore() {
+    try {
+      const { list, hasMore } = await fetchPage(items.length)
+      setItems([...items, ...list])
+      setMore(hasMore)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    }
+  }
 
   const groups = []
   items.forEach((e) => {
@@ -105,6 +123,11 @@ function History() {
           </div>
         </div>
       ))}
+            {!loading && !error && more && (
+        <div className="text-center">
+          <button onClick={loadMore} className="btn-secondary">Muat lebih banyak</button>
+        </div>
+      )}
     </div>
   )
 }

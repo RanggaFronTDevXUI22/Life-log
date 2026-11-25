@@ -60,14 +60,21 @@ async function getAll(req, res, next) {
       if (from) where.periodStart.gte = from;
       if (to) where.periodStart.lte = to;
     }
-    if (search) {
-      where.answers = { some: { value: { contains: search } } };
-    }
+
+    // Entri yang semua jawabannya kosong tidak pernah ditampilkan
+    const and = [{ answers: { some: { value: { not: '' } } } }];
+    if (search) and.push({ answers: { some: { value: { contains: search } } } });
+    where.AND = and;
+
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
     const data = await prisma.journalEntry.findMany({
       where,
       include: withAnswers,
       orderBy: [{ periodStart: 'desc' }, { id: 'desc' }],
+      take: limit,
+      skip: offset,
     });
     res.json(data.map(shapeEntry));
   } catch (err) {
