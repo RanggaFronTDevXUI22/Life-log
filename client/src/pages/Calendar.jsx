@@ -55,16 +55,16 @@ function Calendar() {
             {Array.from({ length: data.firstWeekday }).map((_, i) => <div key={`b${i}`} />)}
             {data.days.map((d) => {
               const style = d.status === 'final'
-                ? 'bg-blue-600 text-white'
+                ? 'bg-violet-600 text-white'
                 : d.status === 'draft'
-                  ? 'border-2 border-blue-500'
+                  ? 'border-2 border-violet-500'
                   : 'border'
               return (
                 <button
                   key={d.date}
                   disabled={d.isFuture}
                   onClick={() => navigate(d.isToday ? '/' : `/?date=${d.date}`)}
-                  className={`flex aspect-square flex-col items-center justify-center rounded-lg text-sm ${style} ${d.isToday ? 'ring-2 ring-blue-400' : ''} disabled:opacity-30`}
+                  className={`flex aspect-square flex-col items-center justify-center rounded-lg text-sm ${style} ${d.isToday ? 'ring-2 ring-violet-400' : ''} disabled:opacity-30`}
                 >
                   <span>{d.day}</span>
                   {d.mood && <span className="text-xs leading-none">{MOODS[d.mood - 1]}</span>}
@@ -73,8 +73,8 @@ function Calendar() {
             })}
           </div>
           <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500">
-            <span><span className="mr-1 inline-block h-3 w-3 rounded bg-blue-600 align-middle" />Tersimpan</span>
-            <span><span className="mr-1 inline-block h-3 w-3 rounded border-2 border-blue-500 align-middle" />Draft</span>
+            <span><span className="mr-1 inline-block h-3 w-3 rounded bg-violet-600 align-middle" />Tersimpan</span>
+            <span><span className="mr-1 inline-block h-3 w-3 rounded border-2 border-violet-500 align-middle" />Draft</span>
             <span><span className="mr-1 inline-block h-3 w-3 rounded border align-middle" />Belum ditulis</span>
           </div>
         </div>

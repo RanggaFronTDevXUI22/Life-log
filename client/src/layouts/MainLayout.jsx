@@ -71,7 +71,7 @@ function MainLayout() {
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 rounded-lg px-4 py-2 text-sm font-medium ${
-      isActive ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+      isActive ? 'bg-violet-600 text-white' : 'text-gray-700 hover:bg-gray-100'
     }`
 
   return (
@@ -90,7 +90,7 @@ function MainLayout() {
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <h1 className="mb-6 text-2xl font-bold text-blue-600">LifeLog</h1>
+        <h1 className="mb-6 text-2xl font-bold text-violet-600">LifeLog</h1>
         <nav className="space-y-1">
           {menus.map((m) => (
             <NavLink
@@ -116,7 +116,7 @@ function MainLayout() {
           >
             ☰
           </button>
-          <span className="font-semibold text-blue-600 md:hidden">LifeLog</span>
+          <span className="font-semibold text-violet-600 md:hidden">LifeLog</span>
           <span className="hidden text-sm text-gray-500 md:inline">
             Personal Finance Manager
           </span>

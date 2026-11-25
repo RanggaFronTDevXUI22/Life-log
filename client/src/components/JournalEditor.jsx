@@ -31,7 +31,7 @@ export function Field({ f, value, onChange }) {
               key={v}
               type="button"
               onClick={() => onChange(value === v ? '' : v)}
-              className={`rounded-lg border px-3 py-2 text-2xl ${value === v ? 'ring-2 ring-blue-500' : 'opacity-60'}`}
+              className={`rounded-lg border px-3 py-2 text-2xl ${value === v ? 'ring-2 ring-violet-500' : 'opacity-60'}`}
             >
               {m}
             </button>

@@ -12,13 +12,13 @@
 
 @layer components {
   .btn-primary {
-    @apply rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700;
+    @apply rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700;
   }
   .btn-secondary {
     @apply rounded-lg border bg-white px-4 py-2 text-sm hover:bg-gray-50;
   }
   .input {
-    @apply rounded-lg border bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500;
+    @apply rounded-lg border bg-white px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500;
   }
   .card {
     @apply rounded-xl border bg-white p-4 shadow-sm;

@@ -72,7 +72,7 @@ function AuthGate({ children }) {
 
   return (
     <Shell>
-      <h1 className="mb-1 text-2xl font-bold text-blue-600">LifeLog</h1>
+      <h1 className="mb-1 text-2xl font-bold text-violet-600">LifeLog</h1>
       {configured ? (
         <form onSubmit={submit} className="space-y-4">
           <p className="text-sm text-gray-500">Masukkan PIN untuk melanjutkan.</p>

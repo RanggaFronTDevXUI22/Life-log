@@ -97,11 +97,11 @@ function Wizard({ templates, editing, onClose }) {
       <div>
         <div className="mb-2 flex justify-between text-xs text-gray-500">
           {STEPS.map((s, i) => (
-            <span key={s} className={i + 1 === step ? 'font-semibold text-blue-500' : ''}>{i + 1}. {s}</span>
+            <span key={s} className={i + 1 === step ? 'font-semibold text-violet-500' : ''}>{i + 1}. {s}</span>
           ))}
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-gray-200">
-          <div className="h-full bg-blue-600 transition-all" style={{ width: `${(step / 5) * 100}%` }} />
+          <div className="h-full bg-violet-600 transition-all" style={{ width: `${(step / 5) * 100}%` }} />
         </div>
       </div>
 
@@ -111,7 +111,7 @@ function Wizard({ templates, editing, onClose }) {
             <h3 className="font-semibold">Template untuk jenis jurnal apa?</h3>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(TYPES).map(([t, l]) => (
-                <button key={t} onClick={() => setType(t)} className={`rounded-lg border p-4 ${type === t ? 'ring-2 ring-blue-500' : ''}`}>{l}</button>
+                <button key={t} onClick={() => setType(t)} className={`rounded-lg border p-4 ${type === t ? 'ring-2 ring-violet-500' : ''}`}>{l}</button>
               ))}
             </div>
           </>
@@ -271,12 +271,12 @@ function Templates() {
               {list.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <div>
-                    <p className="font-medium">{t.name} {t.isActive && <span className="ml-1 rounded bg-blue-600 px-2 py-0.5 text-xs text-white">Aktif</span>}</p>
+                    <p className="font-medium">{t.name} {t.isActive && <span className="ml-1 rounded bg-violet-600 px-2 py-0.5 text-xs text-white">Aktif</span>}</p>
                     <p className="text-xs text-gray-500">{t.questions.length} pertanyaan</p>
                   </div>
                   <span className="space-x-3 text-sm">
-                    {!t.isActive && <button onClick={() => run(() => api.put(`/templates/${t.id}/activate`))} className="text-blue-500 hover:underline">Aktifkan</button>}
-                    <button onClick={() => setWizard({ editing: t })} className="text-blue-500 hover:underline">Edit</button>
+                    {!t.isActive && <button onClick={() => run(() => api.put(`/templates/${t.id}/activate`))} className="text-violet-500 hover:underline">Aktifkan</button>}
+                    <button onClick={() => setWizard({ editing: t })} className="text-violet-500 hover:underline">Edit</button>
                     <button onClick={() => window.confirm(`Hapus template "${t.name}"? Jurnal lama tidak terpengaruh.`) && run(() => api.delete(`/templates/${t.id}`))} className="text-red-500 hover:underline">Hapus</button>
                   </span>
                 </li>

@@ -69,7 +69,7 @@ function References({ type, period }) {
               <ul className="space-y-1 text-sm">
                 {g.items.map((e) => (
                   <li key={e.id}>
-                    <Link to={`/reflections?type=${e.type}&date=${e.periodStart}`} className="text-blue-500 hover:underline">
+                    <Link to={`/reflections?type=${e.type}&date=${e.periodStart}`} className="text-violet-500 hover:underline">
                       {labelOf(e)}
                     </Link>
                     {titleOf(e) && <span className="text-gray-400"> · {titleOf(e)}</span>}

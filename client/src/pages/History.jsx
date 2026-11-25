@@ -91,7 +91,7 @@ function History() {
           <h3 className="mb-2 text-sm font-semibold text-gray-500">{monthName(g.key)}</h3>
           <div className="space-y-2">
             {g.list.map((e) => (
-              <Link key={e.id} to={linkOf(e)} className="card block hover:ring-1 hover:ring-blue-500">
+              <Link key={e.id} to={linkOf(e)} className="card block hover:ring-1 hover:ring-violet-500">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium">{titleOf(e)}</p>
                   <span className="shrink-0 text-xs text-gray-500">
