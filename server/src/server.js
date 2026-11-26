@@ -10,6 +10,7 @@ const { badRequest } = require('./utils/helpers');
 const statsRoutes = require('./routes/statsRoutes');
 const backupRoutes = require('./routes/backupRoutes');
 const { ensureDailyBackup } = require('./utils/backup');
+const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -38,6 +39,12 @@ app.get('/api/periods/:type/:date', (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+const clientDist = path.join(__dirname, '../../client/dist');
+app.use(express.static(clientDist));
+app.get(/^\/(?!api).*/, (req, res) => {
+  res.sendFile(path.join(clientDist, 'index.html'));
 });
 
 app.use(notFound);
