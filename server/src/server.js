@@ -11,6 +11,7 @@ const statsRoutes = require('./routes/statsRoutes');
 const backupRoutes = require('./routes/backupRoutes');
 const { ensureDailyBackup } = require('./utils/backup');
 const path = require('path');
+const syncRoutes = require('./routes/syncRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -30,6 +31,7 @@ app.use('/api/templates', templateRoutes);
 app.use('/api/journals', journalRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/backups', backupRoutes);
+app.use('/api/sync', syncRoutes);
 app.get('/api/periods/:type/:date', (req, res, next) => {
   try {
     if (!['daily', 'weekly', 'monthly', 'yearly'].includes(req.params.type)) {

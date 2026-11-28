@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import api, { getErrorMessage } from '../api/client'
 import { useToast } from './ToastProvider'
+import { periodFor } from '../lib/periods'
+import { activeTemplate, getEntry, saveEntry } from '../lib/localDb'
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 
@@ -51,25 +52,20 @@ function JournalEditor({ type, date }) {
   const [fields, setFields] = useState([])
   const [values, setValues] = useState({})
   const [entryStatus, setEntryStatus] = useState(null)
+  const [syncStatus, setSyncStatus] = useState(null)
   const [saveState, setSaveState] = useState('')
   const dirty = useRef(false)
   const timer = useRef(null)
   const latest = useRef({})
   const periodRef = useRef(null)
 
-  const save = useCallback(
-    async (status) => {
-      const answers = Object.entries(latest.current).map(([position, value]) => ({
-        position: Number(position),
-        value,
-      }))
-      const res = await api.put(`/journals/by-period/${type}/${periodRef.current.periodKey}`, { status, answers })
-      return res.data
-    },
+  const persist = useCallback(
+    (status) => saveEntry({ type, periodKey: periodRef.current.periodKey, status, values: latest.current }),
     [type]
   )
 
-   useEffect(() => {
+  // Peringatan sebelum menutup tab bila masih ada ketikan yang belum tersimpan
+  useEffect(() => {
     const warn = (e) => {
       if (dirty.current) {
         e.preventDefault()
@@ -79,16 +75,13 @@ function JournalEditor({ type, date }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [])
-  
+
+  // Simpan sisa perubahan saat pindah halaman atau tanggal
   useEffect(
     () => () => {
       clearTimeout(timer.current)
       if (dirty.current && periodRef.current) {
-        const answers = Object.entries(latest.current).map(([position, value]) => ({
-          position: Number(position),
-          value,
-        }))
-        api.put(`/journals/by-period/${type}/${periodRef.current.periodKey}`, { status: 'draft', answers }).catch(() => {})
+        saveEntry({ type, periodKey: periodRef.current.periodKey, status: 'draft', values: latest.current }).catch(() => {})
       }
     },
     [type, date]
@@ -101,27 +94,18 @@ function JournalEditor({ type, date }) {
       setSaveState('')
       dirty.current = false
       try {
-        const p = (await api.get(`/periods/${type}/${date}`)).data
-        let entry = null
-        try {
-          entry = (await api.get(`/journals/by-period/${type}/${p.periodKey}`)).data
-        } catch (err) {
-          if (err.response?.status !== 404) throw err
-        }
-
+        const p = periodFor(type, date)
+        const entry = await getEntry(type, p.periodKey)
         let list
         if (entry) {
           list = entry.answers
         } else {
-          try {
-            list = (await api.get(`/templates/active/${type}`)).data.questions
-          } catch (err) {
-            if (err.response?.status === 404) {
-              if (!cancelled) { setPeriod(p); setState('notemplate') }
-              return
-            }
-            throw err
+          const tpl = await activeTemplate(type)
+          if (!tpl) {
+            if (!cancelled) { setPeriod(p); setState('notemplate') }
+            return
           }
+          list = tpl.questions
         }
         if (cancelled) return
 
@@ -133,9 +117,10 @@ function JournalEditor({ type, date }) {
         setFields(list)
         setValues(vals)
         setEntryStatus(entry ? entry.status : null)
+        setSyncStatus(entry ? entry.syncStatus : null)
         setState('ready')
       } catch (err) {
-        if (!cancelled) { setError(getErrorMessage(err)); setState('error') }
+        if (!cancelled) { setError(err.message); setState('error') }
       }
     }
     load()
@@ -144,12 +129,14 @@ function JournalEditor({ type, date }) {
 
   async function autosave() {
     setSaveState('saving')
+    dirty.current = false
     try {
-      const e = await save('draft')
-      dirty.current = false
+      const e = await persist('draft')
       setEntryStatus(e.status)
+      setSyncStatus(e.syncStatus)
       setSaveState('saved')
     } catch {
+      dirty.current = true
       setSaveState('error')
     }
   }
@@ -167,35 +154,47 @@ function JournalEditor({ type, date }) {
   async function finish() {
     clearTimeout(timer.current)
     setSaveState('saving')
+    dirty.current = false
     try {
-      const e = await save('final')
-      dirty.current = false
+      const e = await persist('final')
       setEntryStatus(e.status)
+      setSyncStatus(e.syncStatus)
       setSaveState('saved')
       toast('Jurnal tersimpan')
     } catch (err) {
-      setSaveState('')
-      toast(getErrorMessage(err), 'error')
+      toast(err.message, 'error')
+      autosave() // ketikan tetap diselamatkan sebagai draft
     }
   }
 
   if (state === 'loading') return <p className="text-gray-500">Memuat...</p>
   if (state === 'error') return <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>
   if (state === 'notemplate') {
-    return <p className="card text-gray-500">Belum ada template aktif untuk jenis ini. Buat dulu di menu Template.</p>
+    return (
+      <p className="card text-gray-500">
+        Template belum tersedia di perangkat ini. Sambungkan ke laptop sekali agar template terunduh, atau buat dulu di menu Template.
+      </p>
+    )
   }
 
   const badge = entryStatus === 'final' ? 'Tersimpan' : entryStatus === 'draft' ? 'Draft' : 'Belum ditulis'
-  const saveText = { saving: 'Menyimpan...', saved: 'Draft otomatis tersimpan', error: 'Gagal menyimpan draft' }[saveState]
+  const sync = syncStatus === 'pending' ? ' · menunggu sinkron' : syncStatus === 'synced' ? ' · tersinkron' : ''
+  const saveText = { saving: 'Menyimpan...', saved: 'Tersimpan di perangkat', error: 'Gagal menyimpan' }[saveState]
 
   return (
     <div className="card space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-medium">{period.label}</span>
         <span className="text-gray-500">
-          {badge}{saveText ? ` · ${saveText}` : ''}
+          {badge}{sync}{saveText ? ` · ${saveText}` : ''}
         </span>
       </div>
+
+      {syncStatus === 'conflict' && (
+        <p className="rounded border border-amber-500 p-3 text-sm text-amber-500">
+          Entri ini bentrok dengan versi di laptop. Tulisanmu aman di perangkat ini, dan penyelesaiannya menyusul di tahap berikutnya.
+        </p>
+      )}
 
       {fields.map((f) => (
         <div key={f.position}>

@@ -18,12 +18,17 @@ function AuthGate({ children }) {
 
   async function check() {
     try {
-      const res = await api.get('/auth/status')
+      const res = await api.get('/auth/status', { timeout: 5000, noAuthRedirect: true })
       setConfigured(res.data.configured)
+      if (res.data.authenticated) localStorage.setItem('lifelog_seen', '1')
       setState(res.data.authenticated ? 'ok' : 'login')
     } catch (err) {
-      setError(getErrorMessage(err))
-      setState('error')
+      if (!err.response && localStorage.getItem('lifelog_seen')) {
+        setState('ok')
+      } else {
+        setError(getErrorMessage(err))
+        setState('error')
+      }
     }
   }
 
@@ -40,6 +45,7 @@ function AuthGate({ children }) {
     setError('')
     try {
       await api.post('/auth/login', { pin })
+      localStorage.setItem('lifelog_seen', '1')
       setPin('')
       setState('ok')
     } catch (err) {
@@ -63,9 +69,7 @@ function AuthGate({ children }) {
     return (
       <Shell>
         <p className="mb-3 text-red-600">{error}</p>
-        <button onClick={check} className="btn-secondary">
-          Coba lagi
-        </button>
+        <button onClick={check} className="btn-secondary">Coba lagi</button>
       </Shell>
     )
   }

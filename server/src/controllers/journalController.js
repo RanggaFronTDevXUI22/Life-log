@@ -246,4 +246,4 @@ async function remove(req, res, next) {
   }
 }
 
-module.exports = { getPeriod, getAll, getByPeriod, getOne, save, remove };
+module.exports = { getPeriod, getAll, getByPeriod, getOne, save, remove, checkValueType };

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import api from '../api/client'
 import JournalEditor from '../components/JournalEditor'
+import { periodFor } from '../lib/periods'
+import { listEntries } from '../lib/localDb'
 
 const TYPES = { weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan' }
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -90,16 +91,12 @@ function Reflections() {
   const type = TYPES[params.get('type')] ? params.get('type') : 'weekly'
   const q = params.get('date') || ''
   const date = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= today ? q : today
-  const [period, setPeriod] = useState(null)
 
   useEffect(() => {
     let cancelled = false
-    api
-      .get(`/periods/${type}/${date}`)
-      .then((res) => !cancelled && setPeriod(res.data))
-      .catch(() => !cancelled && setPeriod(null))
-    return () => { cancelled = true }
-  }, [type, date])
+  let period = null
+  try { period = periodFor(type, date) } catch { period = null }
+})
 
   const go = (t, d) => setParams({ type: t, date: d })
   const prevDate = period ? shiftDay(period.periodStart, -1) : date

@@ -10,25 +10,28 @@ import Stats from './pages/Stats'
 import Templates from './pages/Templates'
 import Backup from './pages/Backup'
 import Dashboard from './pages/Dashboard'
+import FirstSync from './components/FirstSync'
 
 function App() {
   return (
     <ToastProvider>
       <AuthGate>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<MainLayout />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/" element={<Today />} />
-              <Route path="/calendar" element={<Calendar />} />
-              <Route path="/history" element={<History />} />
-              <Route path="/reflections" element={<Reflections />} />
-              <Route path="/stats" element={<Stats />} />
-              <Route path="/templates" element={<Templates />} />
-              <Route path="/backup" element={<Backup />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
+        <FirstSync>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<MainLayout />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/" element={<Today />} />
+                <Route path="/calendar" element={<Calendar />} />
+                <Route path="/history" element={<History />} />
+                <Route path="/reflections" element={<Reflections />} />
+                <Route path="/stats" element={<Stats />} />
+                <Route path="/templates" element={<Templates />} />
+                <Route path="/backup" element={<Backup />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </FirstSync>
       </AuthGate>
     </ToastProvider>
   )

@@ -5,7 +5,7 @@ const api = axios.create({ baseURL: '/api' })
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 && !err.config.url.startsWith('/auth/')) {
+      if (err.response?.status === 401 && !err.config.url.startsWith('/auth/') && !err.config.noAuthRedirect)  {
       window.dispatchEvent(new Event('auth-expired'))
     }
     return Promise.reject(err)

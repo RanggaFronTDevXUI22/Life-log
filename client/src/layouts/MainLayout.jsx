@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import api from '../api/client'
+import SyncBadge from '../components/SyncBadge';
+import { startSync } from '../lib/sync';
+
 
 const menus = [
   { to: '/dashboard', label: 'Beranda', icon: '🏡' },
@@ -25,6 +28,8 @@ function MainLayout() {
     }
     return true
   })
+  
+  useEffect(() => { startSync() }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -121,9 +126,10 @@ function MainLayout() {
           <span className="hidden text-sm text-gray-500 md:inline">
             Personal Finance Manager
           </span>
+          <SyncBadge />
           <button
             onClick={toggleTheme}
-            className="ml-auto rounded border px-3 py-1 text-sm"
+            className="rounded border px-3 py-1 text-sm"
             aria-label="Ganti tema"
           >
             {dark ? '☀️' : '🌙'}
