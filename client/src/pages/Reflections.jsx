@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import api from '../api/client'
 import JournalEditor from '../components/JournalEditor'
 import { periodFor } from '../lib/periods'
 import { listEntries } from '../lib/localDb'
@@ -92,11 +93,12 @@ function Reflections() {
   const q = params.get('date') || ''
   const date = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= today ? q : today
 
-  useEffect(() => {
-    let cancelled = false
   let period = null
-  try { period = periodFor(type, date) } catch { period = null }
-})
+  try {
+    period = periodFor(type, date)
+  } catch {
+    period = null
+  }
 
   const go = (t, d) => setParams({ type: t, date: d })
   const prevDate = period ? shiftDay(period.periodStart, -1) : date
@@ -104,27 +106,46 @@ function Reflections() {
   const hasNext = period && nextDate <= today
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h2 className="text-xl font-semibold">Refleksi</h2>
+    <div className="space-y-6">
+      <div className="card card-glow-pink flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5">
+        <div>
+          <p className="text-xs font-mono tracking-widest text-[#ff0055] uppercase font-bold">
+            NEURAL PROTOCOL // REFLEKSI
+          </p>
+          <h2 className="text-2xl font-black tracking-wide text-white cyber-font uppercase mt-0.5">
+            EVALUASI PERIODE
+          </h2>
+        </div>
 
-      <div className="flex gap-2">
-        {Object.entries(TYPES).map(([t, l]) => (
-          <button key={t} onClick={() => go(t, today)} className={type === t ? 'btn-primary' : 'btn-secondary'}>
-            {l}
-          </button>
-        ))}
+        <div className="flex gap-2">
+          {Object.entries(TYPES).map(([t, l]) => (
+            <button
+              key={t}
+              onClick={() => go(t, today)}
+              className={type === t ? 'btn-primary' : 'btn-secondary'}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
       </div>
 
       {period && (
-        <div className="flex items-center justify-between">
-          <button onClick={() => go(type, prevDate)} className="btn-secondary">←</button>
-          <div className="text-center">
-            <p className="font-semibold">{period.label}</p>
+        <div className="card flex items-center justify-between p-3.5 border border-cyan-500/20">
+          <button onClick={() => go(type, prevDate)} className="btn-secondary">
+            ◀ PREV
+          </button>
+          <div className="text-center font-mono">
+            <p className="font-bold text-sm text-[#00f0ff] uppercase">{period.label}</p>
             {type !== 'yearly' && (
-              <p className="text-xs text-gray-500">{shortDate(period.periodStart)} – {shortDate(period.periodEnd)}</p>
+              <p className="text-[11px] text-cyan-400/60 mt-0.5">
+                {shortDate(period.periodStart)} – {shortDate(period.periodEnd)}
+              </p>
             )}
           </div>
-          <button onClick={() => go(type, nextDate)} disabled={!hasNext} className="btn-secondary disabled:opacity-40">→</button>
+          <button onClick={() => go(type, nextDate)} disabled={!hasNext} className="btn-secondary disabled:opacity-30">
+            NEXT ▶
+          </button>
         </div>
       )}
 

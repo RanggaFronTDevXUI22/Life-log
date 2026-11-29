@@ -26,19 +26,27 @@ function Today() {
   })
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-6">
+      <div className="card card-glow-cyan flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <p className="text-sm text-gray-500">{date === today ? greeting() : 'Menulis untuk tanggal lampau'}</p>
-          <h2 className="text-xl font-semibold">{label}</h2>
+          <p className="text-xs font-mono tracking-widest text-[#ff0055] uppercase font-bold flex items-center gap-2">
+            <span className="h-1.5 w-1.5 bg-[#ff0055] inline-block animate-ping"></span>
+            {date === today ? greeting() : 'LOGGING HISTORICAL DATA'}
+          </p>
+          <h2 className="text-2xl font-black tracking-wide text-white cyber-font uppercase mt-0.5">
+            {label}
+          </h2>
         </div>
-        <input
-          type="date"
-          value={date}
-          max={today}
-          onChange={(e) => e.target.value && setParams(e.target.value === today ? {} : { date: e.target.value })}
-          className="input"
-        />
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-cyan-400/70">TANGGAL:</span>
+          <input
+            type="date"
+            value={date}
+            max={today}
+            onChange={(e) => e.target.value && setParams(e.target.value === today ? {} : { date: e.target.value })}
+            className="input font-mono text-xs cursor-pointer"
+          />
+        </div>
       </div>
       <JournalEditor type="daily" date={date} />
     </div>

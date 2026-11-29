@@ -85,44 +85,97 @@ function Dashboard() {
   const t = overview.totals
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div>
-        <p className="text-sm text-gray-500">{greeting()}</p>
-        <h2 className="text-xl font-semibold">{dateLabel}</h2>
+    <div className="space-y-6">
+      {/* Welcome Banner */}
+      <div className="card card-glow-cyan border border-cyan-500/30 p-6 relative overflow-hidden">
+        <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-40 h-40 bg-[#00f0ff]/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
+          <div>
+            <p className="text-xs font-mono tracking-widest text-[#ff0055] uppercase font-bold flex items-center gap-2">
+              <span className="h-1.5 w-1.5 bg-[#ff0055] inline-block animate-ping"></span>
+              {greeting()} // OPERATOR
+            </p>
+            <h2 className="text-2xl font-black tracking-wide text-white cyber-font uppercase mt-1">
+              {dateLabel}
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link to="/" className="btn-primary">
+              🖋️ {overview.todayWritten ? 'LANJUTKAN JURNAL' : 'TULIS JURNAL'}
+            </Link>
+            <Link to="/reflections?type=weekly" className="btn-secondary">
+              🔮 REFLEKSI
+            </Link>
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Link to="/" className="btn-primary">✍️ {overview.todayWritten ? 'Lanjutkan jurnal hari ini' : 'Tulis jurnal hari ini'}</Link>
-        <Link to="/reflections?type=weekly" className="btn-secondary">🔭 Refleksi</Link>
-      </div>
-
+      {/* Status Cards (Harian, Mingguan, Bulanan) */}
       <div className="grid gap-3 sm:grid-cols-3">
-        {Object.entries(status).map(([type, s]) => (
-          <Link key={type} to={LINKS[type]} className="card block hover:ring-1 hover:ring-violet-500">
-            <p className="text-xs text-gray-500">Jurnal {TYPES[type].toLowerCase()}</p>
-            <p className="mt-1 font-semibold">{STATE[s.state]}</p>
-            <p className="text-xs text-gray-500">{s.label}</p>
-          </Link>
-        ))}
+        {Object.entries(status).map(([type, s]) => {
+          const isDone = s.state === 'final'
+          return (
+            <Link
+              key={type}
+              to={LINKS[type]}
+              className="card group hover:border-[#00f0ff] hover:shadow-[0_0_16px_rgba(0,240,255,0.25)] transition-all block"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-mono tracking-wider uppercase text-cyan-400/70">
+                  // {TYPES[type]}
+                </p>
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 border ${
+                  isDone ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/20' : 'border-amber-500/50 text-amber-400 bg-amber-950/20'
+                }`}>
+                  {STATE[s.state]}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-bold text-white group-hover:text-[#00f0ff] transition-colors cyber-font uppercase">
+                {s.label}
+              </p>
+            </Link>
+          )
+        })}
       </div>
 
+      {/* Metrics Row */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="card"><p className="text-xs text-gray-500">Jurnal harian</p><p className="mt-1 text-2xl font-bold">{t.daily}</p></div>
-        <div className="card"><p className="text-xs text-gray-500">Refleksi</p><p className="mt-1 text-2xl font-bold">{t.weekly + t.monthly + t.yearly}</p></div>
-        <div className="card"><p className="text-xs text-gray-500">Runtutan saat ini</p><p className="mt-1 text-2xl font-bold">{overview.streak.current} hari</p></div>
+        <div className="card border-l-4 border-l-[#00f0ff]">
+          <p className="text-[10px] font-mono tracking-wider uppercase text-cyan-400/70">TOTAL JURNAL HARIAN</p>
+          <p className="mt-1 text-3xl font-black text-white cyber-font">{t.daily}</p>
+        </div>
+        <div className="card border-l-4 border-l-[#ff0055]">
+          <p className="text-[10px] font-mono tracking-wider uppercase text-pink-400/70">TOTAL REFLEKSI</p>
+          <p className="mt-1 text-3xl font-black text-white cyber-font">{t.weekly + t.monthly + t.yearly}</p>
+        </div>
+        <div className="card border-l-4 border-l-[#fcee0a]">
+          <p className="text-[10px] font-mono tracking-wider uppercase text-yellow-400/70">NEURAL STREAK</p>
+          <p className="mt-1 text-3xl font-black text-[#fcee0a] cyber-font">{overview.streak.current} HARI</p>
+        </div>
       </div>
 
+      {/* Recent Activity List */}
       <div className="card">
-        <h3 className="mb-2 font-semibold">Aktivitas terbaru</h3>
+        <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2.5 mb-3">
+          <h3 className="text-sm font-bold tracking-wider text-[#00f0ff] cyber-font uppercase flex items-center gap-2">
+            <span className="h-2 w-2 bg-[#00f0ff] inline-block"></span>
+            LOG AKTIVITAS TERAKHIR
+          </h3>
+          <span className="text-[10px] font-mono text-cyan-400/50">TOP_5_ENTRIES</span>
+        </div>
         {recent.length === 0 ? (
-          <p className="text-sm text-gray-400">Belum ada jurnal. Mulai kapan pun kamu siap.</p>
+          <p className="text-xs font-mono text-gray-500 py-2">Belum ada jurnal tersimpan.</p>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y divide-cyan-500/10">
             {recent.map((e) => (
-              <li key={e.id} className="py-2">
-                <Link to={linkOf(e)} className="flex items-start justify-between gap-2 hover:text-violet-500">
-                  <span className="font-medium">{titleOf(e)}</span>
-                  <span className="shrink-0 text-xs text-gray-500">{TYPES[e.type]} · {labelOf(e)}</span>
+              <li key={e.id} className="py-2.5">
+                <Link to={linkOf(e)} className="flex items-center justify-between gap-3 group">
+                  <span className="text-sm font-medium text-slate-200 group-hover:text-[#00f0ff] transition-colors">
+                    {titleOf(e)}
+                  </span>
+                  <span className="shrink-0 text-xs font-mono text-cyan-400/60 group-hover:text-cyan-300">
+                    [{TYPES[e.type]}] {labelOf(e)}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -131,11 +184,22 @@ function Dashboard() {
       </div>
 
       {lastReflection && (
-        <div className="card">
-          <h3 className="mb-1 font-semibold">Refleksi terakhir</h3>
-          <Link to={linkOf(lastReflection)} className="font-medium hover:text-violet-500">{titleOf(lastReflection)}</Link>
-          <p className="text-xs text-gray-500">{TYPES[lastReflection.type]} · {labelOf(lastReflection)}</p>
-          {snippetOf(lastReflection) && <p className="mt-2 text-sm text-gray-400">{snippetOf(lastReflection)}</p>}
+        <div className="card border border-purple-500/30">
+          <div className="flex items-center justify-between border-b border-purple-500/20 pb-2 mb-2">
+            <h3 className="text-xs font-bold text-purple-400 cyber-font uppercase">
+              REFLEKSI TERAKHIR
+            </h3>
+            <span className="text-[10px] font-mono text-purple-400/60">{TYPES[lastReflection.type]}</span>
+          </div>
+          <Link to={linkOf(lastReflection)} className="text-sm font-bold text-white hover:text-purple-300 transition-colors">
+            {titleOf(lastReflection)}
+          </Link>
+          <p className="text-[11px] font-mono text-gray-400 mt-0.5">{labelOf(lastReflection)}</p>
+          {snippetOf(lastReflection) && (
+            <p className="mt-2 text-xs font-mono text-slate-300/80 line-clamp-2 bg-black/30 p-2 border-l-2 border-purple-400/50">
+              {snippetOf(lastReflection)}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -36,6 +36,8 @@ model TemplateQuestion {
 
 model JournalEntry {
   id           Int              @id @default(autoincrement())
+  uuid         String?          @unique
+  revision     Int              @default(0)
   type         String           // daily | weekly | monthly | yearly
   periodKey    String           // 2026-11-22 | 2026-W47 | 2026-11 | 2026
   periodStart  String           // YYYY-MM-DD

@@ -11,6 +11,7 @@ import Templates from './pages/Templates'
 import Backup from './pages/Backup'
 import Dashboard from './pages/Dashboard'
 import FirstSync from './components/FirstSync'
+import EditorTest from './pages/EditorTest'
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
                 <Route path="/stats" element={<Stats />} />
                 <Route path="/templates" element={<Templates />} />
                 <Route path="/backup" element={<Backup />} />
+                <Route path="/editor-test" element={<EditorTest />} />
               </Route>
             </Routes>
           </BrowserRouter>

@@ -3,8 +3,18 @@ import api, { getErrorMessage } from '../api/client'
 
 function Shell({ children }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="card w-full max-w-sm">{children}</div>
+    <div className="cyber-bg min-h-screen flex items-center justify-center p-4 relative">
+      <div className="scanline fixed inset-0 z-50 pointer-events-none opacity-40" />
+      <div className="card card-glow-cyan w-full max-w-sm relative z-10 border border-cyan-500/40 bg-[#0c101c]/90">
+        <div className="flex items-center justify-between border-b border-cyan-500/20 pb-3 mb-4">
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 bg-[#ff0055] inline-block animate-pulse"></span>
+            <span className="text-xs font-mono tracking-widest text-cyan-400">ACCESS_TERMINAL</span>
+          </div>
+          <span className="text-[10px] font-mono text-cyan-500/50">SEC_LEVEL: 01</span>
+        </div>
+        {children}
+      </div>
     </div>
   )
 }
@@ -76,28 +86,31 @@ function AuthGate({ children }) {
 
   return (
     <Shell>
-      <h1 className="mb-1 text-2xl font-bold text-violet-600">LifeLog</h1>
+      <h1 className="mb-2 text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] via-[#ff0055] to-[#fcee0a]">
+        LIFELOG
+      </h1>
       {configured ? (
         <form onSubmit={submit} className="space-y-4">
-          <p className="text-sm text-gray-500">Masukkan PIN untuk melanjutkan.</p>
+          <p className="text-xs text-cyan-300/70 font-mono">
+            MASUKKAN PIN PROTOKOL UNTUK DEKRIPSI AKSES:
+          </p>
           <input
             type="password"
             value={pin}
             onChange={(e) => setPin(e.target.value)}
-            className="input w-full"
-            placeholder="PIN"
+            className="input w-full text-center tracking-widest text-lg"
+            placeholder="••••"
             autoFocus
             autoComplete="current-password"
           />
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-xs text-[#ff0055] font-mono border-l-2 border-[#ff0055] pl-2">{error}</p>}
           <button type="submit" disabled={busy || !pin} className="btn-primary w-full disabled:opacity-50">
-            {busy ? 'Memeriksa...' : 'Masuk'}
+            {busy ? 'MENGOTENTIKASI...' : 'MASUK KE SISTEM'}
           </button>
         </form>
       ) : (
-        <p className="text-sm text-gray-500">
-          PIN belum diatur. Di terminal, folder <span className="font-mono">server</span>, jalankan{' '}
-          <span className="font-mono">node set-pin.js</span>, lalu muat ulang halaman ini.
+        <p className="text-xs text-amber-400 font-mono">
+          PIN belum diatur. Di terminal server jalankan <span className="text-cyan-400 font-bold">node set-pin.js</span>.
         </p>
       )}
     </Shell>

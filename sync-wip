@@ -1,0 +1,10 @@
+[33m462e601[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;32msync-wip[m[33m)[m 29-11-26
+[33m7f12082[m feat: pwa manifest and service worker.
+[33mf050200[m perf: paginate journals
+[33m06537ee[m fix: validate before create, reject non-text answers, handle concurrent save.
+[33m4a1a2a0[m chore: complete phase 5 integration.
+[33m22e7dac[m feat: dashboard
+[33m7cf2b85[m feat: stats and backup pages & style: purple theme
+[33m53db9bf[m feat: template settings and wizard
+[33m6f64900[m all
+[33m0abef5a[m feat: backup and restore with auto migrate

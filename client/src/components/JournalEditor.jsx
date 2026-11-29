@@ -5,9 +5,68 @@ import { activeTemplate, getEntry, saveEntry } from '../lib/localDb'
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 
+function AutoNumberTextarea({ value, onChange, rows = 4 }) {
+  const textareaRef = useRef(null)
+
+  function handleKeyDown(e) {
+    if (e.key === 'Enter') {
+      const textarea = textareaRef.current
+      if (!textarea) return
+      const { selectionStart, selectionEnd } = textarea
+      const val = textarea.value
+
+      const lineStart = val.lastIndexOf('\n', selectionStart - 1) + 1
+      const currentLine = val.slice(lineStart, selectionStart)
+      const match = currentLine.match(/^(\s*)(\d+)\.\s*/)
+
+      if (match) {
+        e.preventDefault()
+        const indent = match[1]
+        const num = parseInt(match[2], 10)
+        const lineContent = currentLine.slice(match[0].length).trim()
+
+        // Jika nomor sebelumnya kosong lalu tekan Enter, hapus nomornya (keluar dari list)
+        if (lineContent === '') {
+          const beforeLine = val.slice(0, lineStart)
+          const afterPos = val.slice(selectionEnd)
+          const newVal = beforeLine + afterPos
+          onChange(newVal)
+          setTimeout(() => {
+            if (textareaRef.current) {
+              textareaRef.current.selectionStart = textareaRef.current.selectionEnd = lineStart
+            }
+          }, 0)
+          return
+        }
+
+        const prefix = `\n${indent}${num + 1}. `
+        const newVal = val.slice(0, selectionStart) + prefix + val.slice(selectionEnd)
+        onChange(newVal)
+        const newCursorPos = selectionStart + prefix.length
+        setTimeout(() => {
+          if (textareaRef.current) {
+            textareaRef.current.selectionStart = textareaRef.current.selectionEnd = newCursorPos
+          }
+        }, 0)
+      }
+    }
+  }
+
+  return (
+    <textarea
+      ref={textareaRef}
+      rows={rows}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={handleKeyDown}
+      className="input w-full"
+    />
+  )
+}
+
 export function Field({ f, value, onChange }) {
   if (f.inputType === 'long_text') {
-    return <textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)} className="input w-full" />
+    return <AutoNumberTextarea value={value} onChange={onChange} rows={4} />
   }
   if (f.inputType === 'date') {
     return <input type="date" value={value} onChange={(e) => onChange(e.target.value)} className="input w-full" />
@@ -24,15 +83,20 @@ export function Field({ f, value, onChange }) {
   }
   if (f.inputType === 'mood') {
     return (
-      <div className="flex gap-2">
+      <div className="flex gap-2.5">
         {MOODS.map((m, i) => {
           const v = String(i + 1)
+          const active = value === v
           return (
             <button
               key={v}
               type="button"
               onClick={() => onChange(value === v ? '' : v)}
-              className={`rounded-lg border px-3 py-2 text-2xl ${value === v ? 'ring-2 ring-violet-500' : 'opacity-60'}`}
+              className={`rounded border px-3.5 py-2 text-2xl transition-all ${
+                active
+                  ? 'border-[#00f0ff] bg-cyan-950/60 shadow-[0_0_12px_rgba(0,240,255,0.4)] scale-105'
+                  : 'border-cyan-500/20 bg-black/40 opacity-50 hover:opacity-100 hover:border-cyan-500/40'
+              }`}
             >
               {m}
             </button>
@@ -177,36 +241,48 @@ function JournalEditor({ type, date }) {
     )
   }
 
-  const badge = entryStatus === 'final' ? 'Tersimpan' : entryStatus === 'draft' ? 'Draft' : 'Belum ditulis'
-  const sync = syncStatus === 'pending' ? ' · menunggu sinkron' : syncStatus === 'synced' ? ' · tersinkron' : ''
-  const saveText = { saving: 'Menyimpan...', saved: 'Tersimpan di perangkat', error: 'Gagal menyimpan' }[saveState]
+  const badge = entryStatus === 'final' ? 'TERSIMPAN' : entryStatus === 'draft' ? 'DRAFT' : 'BELUM DITULIS'
+  const sync = syncStatus === 'pending' ? ' · MENUNGGU SINKRON' : syncStatus === 'synced' ? ' · TERSINKRON' : ''
+  const saveText = { saving: 'MENYIMPAN...', saved: 'TERSIMPAN DI PERANGKAT', error: 'GAGAL MENYIMPAN' }[saveState]
 
   return (
-    <div className="card space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="font-medium">{period.label}</span>
-        <span className="text-gray-500">
-          {badge}{sync}{saveText ? ` · ${saveText}` : ''}
+    <div className="card card-glow-cyan space-y-6">
+      {/* Header bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/20 pb-3 text-xs font-mono">
+        <span className="font-bold text-[#00f0ff] uppercase tracking-wider flex items-center gap-2">
+          <span className="h-2 w-2 bg-[#00f0ff] inline-block shadow-[0_0_6px_#00f0ff]"></span>
+          {period.label}
+        </span>
+        <span className="text-cyan-400/60 uppercase">
+          <span className={entryStatus === 'final' ? 'text-emerald-400' : 'text-amber-400'}>{badge}</span>
+          {sync}
+          {saveText ? ` · ${saveText}` : ''}
         </span>
       </div>
 
       {syncStatus === 'conflict' && (
-        <p className="rounded border border-amber-500 p-3 text-sm text-amber-500">
-          Entri ini bentrok dengan versi di laptop. Tulisanmu aman di perangkat ini, dan penyelesaiannya menyusul di tahap berikutnya.
+        <p className="border border-amber-500/50 bg-amber-950/20 p-3 text-xs font-mono text-amber-400">
+          ⚠️ ENTRI INI BENTROK DENGAN VERSI SERVER. DATA LOKAL ANDA TETAP AMAN.
         </p>
       )}
 
-      {fields.map((f) => (
-        <div key={f.position}>
-          <label className="mb-1 block text-sm font-medium">
-            {f.label}{f.required && <span className="text-red-500"> *</span>}
-          </label>
-          <Field f={f} value={values[f.position] ?? ''} onChange={(v) => change(f.position, v)} />
-        </div>
-      ))}
+      <div className="space-y-4">
+        {fields.map((f) => (
+          <div key={f.position} className="space-y-1.5">
+            <label className="block text-xs font-mono uppercase tracking-wider text-cyan-300">
+              <span className="text-[#ff0055] font-bold mr-1.5">[{String(f.position).padStart(2, '0')}]</span>
+              {f.label}
+              {f.required && <span className="text-[#ff0055]"> *</span>}
+            </label>
+            <Field f={f} value={values[f.position] ?? ''} onChange={(v) => change(f.position, v)} />
+          </div>
+        ))}
+      </div>
 
-      <div className="flex justify-end">
-        <button onClick={finish} className="btn-primary">Simpan Jurnal</button>
+      <div className="flex justify-end pt-2 border-t border-cyan-500/20">
+        <button onClick={finish} className="btn-primary">
+          💾 SIMPAN JURNAL
+        </button>
       </div>
     </div>
   )
