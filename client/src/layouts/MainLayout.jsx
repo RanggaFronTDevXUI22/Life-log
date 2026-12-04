@@ -1,27 +1,60 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import api from '../api/client'
 import SyncBadge from '../components/SyncBadge'
 import { startSync } from '../lib/sync'
 
+const MORE = ['/settings', '/history', '/stats', '/templates', '/backup']
+
 const menus = [
-  { to: '/dashboard', label: 'DASHBOARD', code: '01', icon: '⚡' },
-  { to: '/', label: 'HARI INI', code: '02', icon: '🖋️' },
-  { to: '/calendar', label: 'KALENDER', code: '03', icon: '📅' },
-  { to: '/history', label: 'RIWAYAT', code: '04', icon: '💾' },
-  { to: '/reflections', label: 'REFLEKSI', code: '05', icon: '🔮' },
-  { to: '/stats', label: 'TELEMETRI', code: '06', icon: '📊' },
-  { to: '/templates', label: 'PROTOKOL', code: '07', icon: '🧬' },
-  { to: '/backup', label: 'ARCHIVE', code: '08', icon: '🛡️' },
+  { to: '/dashboard', label: 'Beranda', icon: '🏡', match: (p) => p === '/dashboard' },
+  { to: '/', label: 'Jurnal', icon: '✍️', match: (p) => p === '/' },
+  { to: '/reflections', label: 'Refleksi', icon: '🔭', match: (p) => p.startsWith('/reflections') },
+  { to: '/calendar', label: 'Kalender', icon: '📅', match: (p) => p.startsWith('/calendar') },
+  { to: '/settings', label: 'Pengaturan', icon: '⚙️', match: (p) => MORE.some((x) => p.startsWith(x)) },
 ]
 
 function MainLayout() {
-  const [open, setOpen] = useState(false)
-  const location = useLocation()
+  const { pathname } = useLocation()
+
+  const [dark, setDark] = useState(() => {
+    try {
+      const saved = localStorage.getItem('theme')
+      if (saved) return saved === 'dark'
+    } catch {
+      // abaikan
+    }
+    return false
+  })
 
   useEffect(() => {
     startSync()
   }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light')
+    } catch {
+      // abaikan
+    }
+  }, [dark])
+
+  function toggleTheme() {
+    const next = !dark
+    const apply = () => {
+      document.documentElement.classList.toggle('dark', next)
+      setDark(next)
+    }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!document.startViewTransition || reduce) return apply()
+    document.startViewTransition(apply).ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'] },
+        { duration: 600, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' }
+      )
+    })
+  }
 
   async function logout() {
     try {
@@ -32,136 +65,63 @@ function MainLayout() {
     window.dispatchEvent(new Event('auth-expired'))
   }
 
-  const currentMenu = menus.find((m) =>
-    m.to === '/' ? location.pathname === '/' : location.pathname.startsWith(m.to)
-  )
-
-  const linkClass = ({ isActive }) =>
-    `group relative flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold tracking-wider transition-all uppercase ${
-      isActive
-        ? 'text-[#00f0ff] bg-cyan-950/40 border-l-2 border-[#00f0ff] shadow-[inset_0_0_12px_rgba(0,240,255,0.2)]'
-        : 'text-gray-400 hover:text-white hover:bg-white/5 border-l-2 border-transparent'
-    }`
-
   return (
-    <div className="cyber-bg min-h-screen text-slate-100 flex flex-col md:flex-row relative">
-      {/* Scanline overlay for subtle retro cyberpunk vibe */}
-      <div className="scanline fixed inset-0 z-50 pointer-events-none opacity-40" />
-
-      {/* Backdrop overlay on mobile when sidebar is open */}
-      {open && (
-        <div
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm md:hidden"
-          onClick={() => setOpen(false)}
-        />
-      )}
-
-      {/* SIDEBAR */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#090c15]/95 border-r border-cyan-500/20 backdrop-blur-xl flex flex-col transition-transform duration-300 md:static md:w-60 md:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        {/* Brand / Logo */}
-        <div className="p-5 border-b border-cyan-500/20 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 bg-[#ff0055] shadow-[0_0_8px_#ff0055] inline-block animate-pulse"></span>
-              <h1 className="text-xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] via-[#ff0055] to-[#fcee0a]">
-                LIFELOG
-              </h1>
-            </div>
-            <p className="text-[10px] tracking-widest text-cyan-400/60 uppercase font-mono mt-0.5">
-              NEURAL_LOG // V2.0
-            </p>
-          </div>
-          <button
-            onClick={() => setOpen(false)}
-            className="md:hidden text-cyan-400 hover:text-white p-1"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* System Status Pill */}
-        <div className="px-5 py-3 border-b border-cyan-500/10 bg-cyan-950/20">
-          <div className="flex items-center justify-between text-[10px] text-cyan-400/70 font-mono">
-            <span>SYS_STATUS:</span>
-            <span className="text-[#00f0ff] font-bold flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff] inline-block"></span>
-              ONLINE
-            </span>
-          </div>
-        </div>
-
-        {/* Navigation list */}
-        <nav className="flex-1 py-4 space-y-1 overflow-y-auto px-2">
+    <div className="min-h-screen bg-gray-50 text-ink md:flex">
+      {/* Sidebar (laptop) */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r bg-white p-5 md:sticky md:top-0 md:flex md:h-screen">
+        <h1 className="text-2xl font-bold text-brown">LifeLog</h1>
+        <p className="mb-6 text-xs text-gray-500">Ruang pribadi untuk mengingat dan memahami perjalananmu.</p>
+        <nav className="flex-1 space-y-1">
           {menus.map((m) => (
-            <NavLink
+            <Link
               key={m.to}
               to={m.to}
-              end={m.to === '/'}
-              className={linkClass}
-              onClick={() => setOpen(false)}
+              className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                m.match(pathname) ? 'bg-peach text-ink' : 'text-gray-600 hover:bg-gray-100'
+              }`}
             >
               <span className="text-base">{m.icon}</span>
-              <span className="flex-1 font-mono tracking-wider">{m.label}</span>
-              <span className="text-[10px] opacity-40 font-mono">[{m.code}]</span>
-            </NavLink>
+              {m.label}
+            </Link>
           ))}
         </nav>
-
-        {/* Bottom system footer */}
-        <div className="p-4 border-t border-cyan-500/20 bg-black/40">
-          <button
-            onClick={logout}
-            className="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 px-3 border border-red-500/40 text-red-400 bg-red-950/20 hover:bg-red-500/20 hover:border-red-400 hover:text-white transition-all uppercase tracking-wider"
-          >
-            <span>⏻</span> TERMINATE SESSION
-          </button>
-        </div>
+        <button onClick={logout} className="btn-secondary w-full">Keluar</button>
       </aside>
 
-      {/* MAIN CONTENT AREA */}
-      <div className="min-w-0 flex-1 flex flex-col">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 h-16 flex items-center justify-between border-b border-cyan-500/20 bg-[#090c15]/85 px-4 md:px-8 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <button
-              className="p-2 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/20 md:hidden flex items-center justify-center"
-              onClick={() => setOpen(true)}
-              aria-label="Buka menu"
-            >
-              ☰
-            </button>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono text-cyan-400/50 hidden sm:inline">LOC:</span>
-              <span className="text-sm font-bold tracking-wider text-[#00f0ff] uppercase font-mono">
-                {currentMenu ? currentMenu.label : 'SYSTEM'}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 md:gap-5">
-            {/* Sync Badge Component */}
-            <div className="border border-cyan-500/20 bg-black/40 px-3 py-1 text-xs">
-              <SyncBadge />
-            </div>
-
-            <button
-              onClick={logout}
-              className="hidden md:flex items-center gap-1.5 text-xs font-mono text-red-400 border border-red-500/30 px-3 py-1.5 bg-red-950/20 hover:bg-red-500/20 hover:border-red-400 transition-all uppercase"
-            >
-              <span>DISCONNECT</span>
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b bg-white/90 px-4 py-3 backdrop-blur md:px-8">
+          <span className="font-serif text-lg font-bold text-brown md:hidden">LifeLog</span>
+          <div className="ml-auto flex items-center gap-3">
+            <SyncBadge />
+            <button onClick={toggleTheme} className="rounded-xl border px-3 py-1 text-sm" aria-label="Ganti tema">
+              {dark ? '☀️' : '🌙'}
             </button>
           </div>
         </header>
 
-        {/* Page Content Body */}
-        <main className="p-4 md:p-8 flex-1 max-w-5xl w-full mx-auto">
+        <main className="mx-auto w-full max-w-5xl p-4 pb-28 md:p-8 md:pb-8">
           <Outlet />
         </main>
       </div>
+
+      {/* Bottom navigation (HP) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-white/95 px-2 pt-2 backdrop-blur md:hidden"
+        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      >
+        {menus.map((m) => (
+          <Link
+            key={m.to}
+            to={m.to}
+            className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium ${
+              m.match(pathname) ? 'bg-peach/50 text-ink' : 'text-gray-500'
+            }`}
+          >
+            <span className="text-xl leading-none">{m.icon}</span>
+            {m.label}
+          </Link>
+        ))}
+      </nav>
     </div>
   )
 }

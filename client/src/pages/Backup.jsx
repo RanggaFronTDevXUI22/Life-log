@@ -61,7 +61,7 @@ function Backup() {
       </div>
 
       <p className="text-sm text-gray-500">
-        Lokasi: <span className="font-mono">{dir}</span>. Dibuat otomatis sekali sehari, disimpan 30 terakhir. File tidak terenkripsi, jadi simpan salinannya di tempat yang aman.
+        Lokasi: <span className="">{dir}</span>. Dibuat otomatis sekali sehari, disimpan 30 terakhir. File tidak terenkripsi, jadi simpan salinannya di tempat yang aman.
       </p>
 
       {loading && <p className="text-gray-500">Memuat...</p>}

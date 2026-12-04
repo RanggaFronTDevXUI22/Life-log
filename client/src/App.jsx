@@ -12,6 +12,7 @@ import Backup from './pages/Backup'
 import Dashboard from './pages/Dashboard'
 import FirstSync from './components/FirstSync'
 import EditorTest from './pages/EditorTest'
+import Settings from './pages/Settings'
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
                 <Route path="/templates" element={<Templates />} />
                 <Route path="/backup" element={<Backup />} />
                 <Route path="/editor-test" element={<EditorTest />} />
+                <Route path="/settings" element={<Settings />} />
               </Route>
             </Routes>
           </BrowserRouter>

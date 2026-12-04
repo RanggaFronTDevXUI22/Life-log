@@ -94,8 +94,8 @@ export function Field({ f, value, onChange }) {
               onClick={() => onChange(value === v ? '' : v)}
               className={`rounded border px-3.5 py-2 text-2xl transition-all ${
                 active
-                  ? 'border-[#00f0ff] bg-cyan-950/60 shadow-[0_0_12px_rgba(0,240,255,0.4)] scale-105'
-                  : 'border-cyan-500/20 bg-black/40 opacity-50 hover:opacity-100 hover:border-cyan-500/40'
+                  ? 'border-peach bg-peach/30 shadow-sm scale-105'
+                  : 'border-gray-200 bg-black/40 opacity-50 hover:opacity-100 hover:border-gray-200'
               }`}
             >
               {m}
@@ -199,9 +199,27 @@ function JournalEditor({ type, date }) {
       setEntryStatus(e.status)
       setSyncStatus(e.syncStatus)
       setSaveState('saved')
-    } catch {
+    } catch (err) {
+      console.error('Autosave error:', err)
       dirty.current = true
       setSaveState('error')
+    }
+  }
+
+  async function saveDraftManual() {
+    clearTimeout(timer.current)
+    setSaveState('saving')
+    dirty.current = false
+    try {
+      const e = await persist('draft')
+      setEntryStatus(e.status)
+      setSyncStatus(e.syncStatus)
+      setSaveState('saved')
+      toast('Draft tersimpan')
+    } catch (err) {
+      dirty.current = true
+      setSaveState('error')
+      toast(err.message || 'Gagal menyimpan draft', 'error')
     }
   }
 
@@ -212,7 +230,7 @@ function JournalEditor({ type, date }) {
     dirty.current = true
     setSaveState('')
     clearTimeout(timer.current)
-    timer.current = setTimeout(autosave, 1200)
+    timer.current = setTimeout(autosave, 1000)
   }
 
   async function finish() {
@@ -248,12 +266,12 @@ function JournalEditor({ type, date }) {
   return (
     <div className="card card-glow-cyan space-y-6">
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/20 pb-3 text-xs font-mono">
-        <span className="font-bold text-[#00f0ff] uppercase tracking-wider flex items-center gap-2">
-          <span className="h-2 w-2 bg-[#00f0ff] inline-block shadow-[0_0_6px_#00f0ff]"></span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3 text-xs ">
+        <span className="font-bold text-brown   flex items-center gap-2">
+          <span className="h-2 w-2 bg-white inline-block shadow-sm"></span>
           {period.label}
         </span>
-        <span className="text-cyan-400/60 uppercase">
+        <span className="text-brown ">
           <span className={entryStatus === 'final' ? 'text-emerald-400' : 'text-amber-400'}>{badge}</span>
           {sync}
           {saveText ? ` · ${saveText}` : ''}
@@ -261,7 +279,7 @@ function JournalEditor({ type, date }) {
       </div>
 
       {syncStatus === 'conflict' && (
-        <p className="border border-amber-500/50 bg-amber-950/20 p-3 text-xs font-mono text-amber-400">
+        <p className="border border-amber-500/50 bg-amber-950/20 p-3 text-xs  text-amber-400">
           ⚠️ ENTRI INI BENTROK DENGAN VERSI SERVER. DATA LOKAL ANDA TETAP AMAN.
         </p>
       )}
@@ -269,19 +287,31 @@ function JournalEditor({ type, date }) {
       <div className="space-y-4">
         {fields.map((f) => (
           <div key={f.position} className="space-y-1.5">
-            <label className="block text-xs font-mono uppercase tracking-wider text-cyan-300">
-              <span className="text-[#ff0055] font-bold mr-1.5">[{String(f.position).padStart(2, '0')}]</span>
+            <label className="block text-xs    text-brown">
+              <span className="text-brown font-bold mr-1.5">[{String(f.position).padStart(2, '0')}]</span>
               {f.label}
-              {f.required && <span className="text-[#ff0055]"> *</span>}
+              {f.required && <span className="text-brown"> *</span>}
             </label>
             <Field f={f} value={values[f.position] ?? ''} onChange={(v) => change(f.position, v)} />
           </div>
         ))}
       </div>
 
-      <div className="flex justify-end pt-2 border-t border-cyan-500/20">
-        <button onClick={finish} className="btn-primary">
-          💾 SIMPAN JURNAL
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-gray-200">
+        <button
+          type="button"
+          onClick={saveDraftManual}
+          className="btn-secondary"
+          title="Simpan ketikan saat ini sebagai draft"
+        >
+          📝 SIMPAN DRAFT
+        </button>
+        <button
+          type="button"
+          onClick={finish}
+          className="btn-primary"
+        >
+          💾 SELESAIKAN JURNAL
         </button>
       </div>
     </div>

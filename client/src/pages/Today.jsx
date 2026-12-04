@@ -20,7 +20,7 @@ function Today() {
   const [params, setParams] = useSearchParams()
   const today = localToday()
   const q = params.get('date') || ''
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= today ? q : today
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : today
   const label = new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   })
@@ -29,22 +29,21 @@ function Today() {
     <div className="space-y-6">
       <div className="card card-glow-cyan flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <p className="text-xs font-mono tracking-widest text-[#ff0055] uppercase font-bold flex items-center gap-2">
-            <span className="h-1.5 w-1.5 bg-[#ff0055] inline-block animate-ping"></span>
-            {date === today ? greeting() : 'LOGGING HISTORICAL DATA'}
+          <p className="text-xs   text-brown  font-bold flex items-center gap-2">
+            <span className="h-1.5 w-1.5 bg-white inline-block animate-ping"></span>
+            {date === today ? greeting() : date > today ? 'PLANNING / JURNAL HARI ESOK' : 'LOGGING HISTORICAL DATA'}
           </p>
-          <h2 className="text-2xl font-black tracking-wide text-white cyber-font uppercase mt-0.5">
+          <h2 className="text-2xl font-black tracking-wide text-white cyber-font  mt-0.5">
             {label}
           </h2>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-cyan-400/70">TANGGAL:</span>
+          <span className="text-xs  text-brown">TANGGAL:</span>
           <input
             type="date"
             value={date}
-            max={today}
             onChange={(e) => e.target.value && setParams(e.target.value === today ? {} : { date: e.target.value })}
-            className="input font-mono text-xs cursor-pointer"
+            className="input  text-xs cursor-pointer"
           />
         </div>
       </div>

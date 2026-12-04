@@ -20,14 +20,14 @@ function FirstSync({ children }) {
 
   if (ready) return children
   return (
-    <div className="cyber-bg min-h-screen flex items-center justify-center p-4 relative">
-      <div className="scanline fixed inset-0 z-50 pointer-events-none opacity-40" />
-      <div className="card card-glow-pink w-full max-w-sm space-y-4 text-center border border-pink-500/30 bg-[#0c101c]/90 relative z-10">
-        <h1 className="text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] via-[#ff0055] to-[#fcee0a]">
+    <div className=" min-h-screen flex items-center justify-center p-4 relative">
+      <div className=" fixed inset-0 z-50 pointer-events-none opacity-40" />
+      <div className="card card-glow-pink w-full max-w-sm space-y-4 text-center border border-pink-500/30 bg-white relative z-10">
+        <h1 className="text-2xl font-black  text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] via-[#ff0055] to-[#fcee0a]">
           LIFELOG
         </h1>
         <div className="h-0.5 bg-gradient-to-r from-transparent via-[#ff0055] to-transparent w-full my-2"></div>
-        <p className="text-xs font-mono text-cyan-300/80">{msg || 'INITIALIZING NEURAL DATA SYNC...'}</p>
+        <p className="text-xs  text-brown">{msg || 'INITIALIZING NEURAL DATA SYNC...'}</p>
         {msg && <button onClick={run} className="btn-primary w-full">COBA LAGI</button>}
       </div>
     </div>

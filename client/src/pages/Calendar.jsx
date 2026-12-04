@@ -62,9 +62,8 @@ function Calendar() {
               return (
                 <button
                   key={d.date}
-                  disabled={d.isFuture}
                   onClick={() => navigate(d.isToday ? '/' : `/?date=${d.date}`)}
-                  className={`flex aspect-square flex-col items-center justify-center rounded-lg text-sm ${style} ${d.isToday ? 'ring-2 ring-violet-400' : ''} disabled:opacity-30`}
+                  className={`flex aspect-square flex-col items-center justify-center rounded-lg text-sm ${style} ${d.isToday ? 'ring-2 ring-violet-400' : ''}`}
                 >
                   <span>{d.day}</span>
                   {d.mood && <span className="text-xs leading-none">{MOODS[d.mood - 1]}</span>}

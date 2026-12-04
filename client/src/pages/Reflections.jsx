@@ -109,10 +109,10 @@ function Reflections() {
     <div className="space-y-6">
       <div className="card card-glow-pink flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5">
         <div>
-          <p className="text-xs font-mono tracking-widest text-[#ff0055] uppercase font-bold">
+          <p className="text-xs   text-brown  font-bold">
             NEURAL PROTOCOL // REFLEKSI
           </p>
-          <h2 className="text-2xl font-black tracking-wide text-white cyber-font uppercase mt-0.5">
+          <h2 className="text-2xl font-black tracking-wide text-white cyber-font  mt-0.5">
             EVALUASI PERIODE
           </h2>
         </div>
@@ -131,14 +131,14 @@ function Reflections() {
       </div>
 
       {period && (
-        <div className="card flex items-center justify-between p-3.5 border border-cyan-500/20">
+        <div className="card flex items-center justify-between p-3.5 border border-gray-200">
           <button onClick={() => go(type, prevDate)} className="btn-secondary">
             ◀ PREV
           </button>
-          <div className="text-center font-mono">
-            <p className="font-bold text-sm text-[#00f0ff] uppercase">{period.label}</p>
+          <div className="text-center ">
+            <p className="font-bold text-sm text-brown ">{period.label}</p>
             {type !== 'yearly' && (
-              <p className="text-[11px] text-cyan-400/60 mt-0.5">
+              <p className="text-[11px] text-brown mt-0.5">
                 {shortDate(period.periodStart)} – {shortDate(period.periodEnd)}
               </p>
             )}

@@ -1,6 +1,9 @@
 import { openDB } from 'idb'
 import { periodFromKey, todayStr } from './periods'
 
+const fail = (msg) => { throw new Error(msg) }
+const now = () => new Date().toISOString()
+
 let dbp
 export function db() {
   dbp ||= openDB('lifelog', 2, {
@@ -52,7 +55,6 @@ function checkValue(a, v) {
 export async function saveEntry({ type, periodKey, status = 'draft', values = {} }) {
   const period = periodFromKey(type, periodKey)
   if (!period) fail('Kunci periode tidak valid')
-  if (type === 'daily' && period.periodStart > todayStr()) fail('Tidak bisa menulis jurnal untuk tanggal yang belum tiba')
 
   const d = await db()
   const old = await d.getFromIndex('entries', 'byPeriod', [type, periodKey])

@@ -124,9 +124,6 @@ async function save(req, res, next) {
     checkType(type);
     const period = periodFromKey(type, periodKey);
     if (!period) throw badRequest('Kunci periode tidak valid');
-    if (type === 'daily' && period.periodStart > todayStr()) {
-      throw badRequest('Tidak bisa menulis jurnal untuk tanggal yang belum tiba');
-    }
 
     const status = req.body.status === 'final' ? 'final' : 'draft';
     if (!Array.isArray(req.body.answers)) throw badRequest('answers harus berupa daftar');
