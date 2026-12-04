@@ -3,15 +3,17 @@ import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 
 const pad = (n) => String(n).padStart(2, '0')
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const TYPES = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan' }
-const STATE = { final: 'Tersimpan', draft: 'Draft', none: 'Belum ditulis' }
-const LINKS = { daily: '/', weekly: '/reflections?type=weekly', monthly: '/reflections?type=monthly' }
+const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 
-function localToday() {
-  const d = new Date()
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+const QUICK = [
+  { to: '/', icon: '✍️', title: 'Jurnal Harian', desc: 'Catat harimu' },
+  { to: '/reflections?type=weekly', icon: '🌿', title: 'Refleksi Mingguan', desc: 'Tengok sepekan terakhir' },
+  { to: '/reflections?type=monthly', icon: '🌙', title: 'Refleksi Bulanan', desc: 'Pelajaran dari sebulan' },
+  { to: '/reflections?type=yearly', icon: '🌅', title: 'Refleksi Tahunan', desc: 'Perjalanan setahun' },
+]
 
 function greeting() {
   const h = new Date().getHours()
@@ -35,173 +37,130 @@ const titleOf = (e) => e.answers.find((a) => a.inputType === 'short_text' && a.v
 function snippetOf(e) {
   const a = e.answers.find((x) => x.inputType === 'long_text' && x.value)
   if (!a) return ''
-  return a.value.length > 160 ? `${a.value.slice(0, 160)}...` : a.value
+  return a.value.length > 110 ? `${a.value.slice(0, 110)}...` : a.value
 }
 
 const linkOf = (e) => (e.type === 'daily' ? `/?date=${e.periodStart}` : `/reflections?type=${e.type}&date=${e.periodStart}`)
 
-async function statusOf(type, today) {
-  const p = (await api.get(`/periods/${type}/${today}`)).data
-  try {
-    const e = (await api.get(`/journals/by-period/${type}/${p.periodKey}`)).data
-    return { label: p.label, state: filled(e) ? e.status : 'none' }
-  } catch (err) {
-    if (err.response?.status === 404) return { label: p.label, state: 'none' }
-    throw err
-  }
-}
-
 function Dashboard() {
-  const today = localToday()
+  const now = new Date()
+  const today = ymd(now)
+  const strip = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i))
+    return { date: ymd(d), day: d.getDate(), wd: d.toLocaleDateString('id-ID', { weekday: 'short' }) }
+  })
+  const months = [...new Set(strip.map((d) => d.date.slice(0, 7)))]
+  const dateLabel = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     Promise.all([
       api.get('/stats/overview'),
-      api.get('/journals'),
-      statusOf('daily', today),
-      statusOf('weekly', today),
-      statusOf('monthly', today),
+      api.get('/journals', { params: { limit: 3 } }),
+      ...['weekly', 'monthly', 'yearly'].map((t) => api.get('/journals', { params: { type: t, limit: 1 } })),
+      ...months.map((m) => api.get(`/stats/calendar/${m}`)),
     ])
-      .then(([o, j, d, w, m]) => {
-        const items = j.data.filter(filled)
-        setData({
-          overview: o.data,
-          recent: items.slice(0, 5),
-          lastReflection: items.find((e) => e.type !== 'daily'),
-          status: { daily: d, weekly: w, monthly: m },
-        })
+      .then(([o, j, rw, rm, ry, ...cals]) => {
+        const marks = {}
+        cals.forEach((c) => c.data.days.forEach((d) => { if (d.status) marks[d.date] = d }))
+        const thisMonth = cals.find((c) => c.data.month === today.slice(0, 7))
+        const refl = [...rw.data, ...rm.data, ...ry.data].filter(filled).sort((a, b) => b.periodStart.localeCompare(a.periodStart))
+        setData({ o: o.data, recent: j.data.filter(filled), refl: refl[0], marks, monthDays: thisMonth ? thisMonth.data.writtenDays : 0 })
       })
       .catch((err) => setError(getErrorMessage(err)))
-  }, [today])
-
-  const dateLabel = new Date(`${today}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  }, [])
 
   if (error) return <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>
   if (!data) return <p className="text-gray-500">Memuat...</p>
 
-  const { overview, recent, lastReflection, status } = data
-  const t = overview.totals
+  const { o, recent, refl, marks, monthDays } = data
+  const todayStatus = marks[today]?.status
+  const dist = o.mood.distribution
+  const topMood = o.mood.count ? Object.keys(dist).reduce((a, b) => (dist[b] > dist[a] ? b : a)) : null
+  const reflectionCount = o.totals.weekly + o.totals.monthly + o.totals.yearly
 
   return (
-    <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="card card-glow-cyan border border-gray-200 p-6 relative overflow-hidden">
-        <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-40 h-40 bg-white rounded-full blur-3xl pointer-events-none"></div>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
-          <div>
-            <p className="text-xs   text-brown  font-bold flex items-center gap-2">
-              <span className="h-1.5 w-1.5 bg-white inline-block animate-ping"></span>
-              {greeting()} // OPERATOR
-            </p>
-            <h2 className="text-2xl font-black tracking-wide text-white cyber-font  mt-1">
-              {dateLabel}
-            </h2>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link to="/" className="btn-primary">
-              🖋️ {overview.todayWritten ? 'LANJUTKAN JURNAL' : 'TULIS JURNAL'}
-            </Link>
-            <Link to="/reflections?type=weekly" className="btn-secondary">
-              🔮 REFLEKSI
-            </Link>
-          </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-3xl font-semibold">{greeting()}!</h2>
+          <p className="text-sm text-gray-500">Tangkap momenmu dan pahami perjalananmu.</p>
+          <p className="mt-1 text-xs text-gray-500">{dateLabel}</p>
         </div>
+        <Link to="/" className="btn-primary">✍️ {todayStatus ? 'Lanjutkan jurnal' : 'Tulis jurnal baru'}</Link>
       </div>
 
-      {/* Status Cards (Harian, Mingguan, Bulanan) */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {Object.entries(status).map(([type, s]) => {
-          const isDone = s.state === 'final'
-          return (
-            <Link
-              key={type}
-              to={LINKS[type]}
-              className="card group hover:border-peach hover:shadow-sm transition-all block"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-[10px]    text-brown">
-                  // {TYPES[type]}
-                </p>
-                <span className={`text-[10px]  px-1.5 py-0.5 border ${
-                  isDone ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/20' : 'border-amber-500/50 text-amber-400 bg-amber-950/20'
-                }`}>
-                  {STATE[s.state]}
-                </span>
-              </div>
-              <p className="mt-2 text-sm font-bold text-white group-hover:text-brown transition-colors cyber-font ">
-                {s.label}
-              </p>
-            </Link>
-          )
-        })}
-      </div>
-
-      {/* Metrics Row */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="card border-l-4 border-l-[#00f0ff]">
-          <p className="text-[10px]    text-brown">TOTAL JURNAL HARIAN</p>
-          <p className="mt-1 text-3xl font-black text-white cyber-font">{t.daily}</p>
-        </div>
-        <div className="card border-l-4 border-l-[#ff0055]">
-          <p className="text-[10px]    text-pink-400/70">TOTAL REFLEKSI</p>
-          <p className="mt-1 text-3xl font-black text-white cyber-font">{t.weekly + t.monthly + t.yearly}</p>
-        </div>
-        <div className="card border-l-4 border-l-[#fcee0a]">
-          <p className="text-[10px]    text-yellow-400/70">NEURAL STREAK</p>
-          <p className="mt-1 text-3xl font-black text-brown cyber-font">{overview.streak.current} HARI</p>
-        </div>
-      </div>
-
-      {/* Recent Activity List */}
       <div className="card">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2.5 mb-3">
-          <h3 className="text-sm font-bold  text-brown cyber-font  flex items-center gap-2">
-            <span className="h-2 w-2 bg-white inline-block"></span>
-            LOG AKTIVITAS TERAKHIR
-          </h3>
-          <span className="text-[10px]  text-brown">TOP_5_ENTRIES</span>
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {strip.map((d) => {
+            const m = marks[d.date]
+            const isToday = d.date === today
+            return (
+              <Link key={d.date} to={isToday ? '/' : `/?date=${d.date}`} className={`rounded-xl py-2 ${isToday ? 'bg-peach text-ink' : 'hover:bg-gray-100'}`}>
+                <p className="text-[11px] text-gray-500">{d.wd}</p>
+                <p className="text-lg font-semibold">{d.day}</p>
+                <p className="h-3 text-xs leading-none">{m ? (m.status === 'final' ? '●' : '○') : ''}</p>
+              </Link>
+            )
+          })}
+        </div>
+        <p className="mt-2 text-center text-xs text-gray-500">● tersimpan · ○ draft · <Link to="/calendar" className="underline">lihat kalender</Link></p>
+      </div>
+
+      <div className="card bg-peach/30">
+        <p className="text-sm font-semibold">Ringkasan hari ini</p>
+        <p className="mt-1 text-sm text-gray-700">
+          {todayStatus === 'final' ? 'Kamu sudah menulis hari ini. Terima kasih sudah meluangkan waktu.' : todayStatus === 'draft' ? 'Ada catatan yang belum selesai. Lanjutkan kapan pun kamu siap.' : 'Belum ada catatan hari ini. Mulai kapan pun kamu siap.'}
+        </p>
+        <p className="mt-2 text-xs text-gray-500">{monthDays} hari ditulis bulan ini · {o.totals.daily} jurnal sepanjang waktu</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {QUICK.map((q) => (
+          <Link key={q.title} to={q.to} className="card block hover:ring-2 hover:ring-peach">
+            <p className="text-2xl">{q.icon}</p>
+            <p className="mt-1 text-sm font-semibold">{q.title}</p>
+            <p className="text-xs text-gray-500">{q.desc}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="font-semibold">Kenangan terbaru</h3>
+          <Link to="/history" className="text-sm text-brown underline">Semua</Link>
         </div>
         {recent.length === 0 ? (
-          <p className="text-xs  text-gray-500 py-2">Belum ada jurnal tersimpan.</p>
+          <p className="card text-sm text-gray-500">Belum ada kenangan. Tulis yang pertama saat kamu siap.</p>
         ) : (
-          <ul className="divide-y divide-cyan-500/10">
+          <div className="grid gap-3 md:grid-cols-3">
             {recent.map((e) => (
-              <li key={e.id} className="py-2.5">
-                <Link to={linkOf(e)} className="flex items-center justify-between gap-3 group">
-                  <span className="text-sm font-medium text-gray-700 group-hover:text-brown transition-colors">
-                    {titleOf(e)}
-                  </span>
-                  <span className="shrink-0 text-xs  text-brown group-hover:text-brown">
-                    [{TYPES[e.type]}] {labelOf(e)}
-                  </span>
-                </Link>
-              </li>
+              <Link key={e.id} to={linkOf(e)} className="card block hover:ring-2 hover:ring-peach">
+                <p className="text-xs text-gray-500">{TYPES[e.type]} · {labelOf(e)}</p>
+                <p className="mt-1 font-semibold">{titleOf(e)}</p>
+                {snippetOf(e) && <p className="mt-1 text-sm text-gray-500">{snippetOf(e)}</p>}
+                <p className="mt-2 text-xs text-brown">Baca →</p>
+              </Link>
             ))}
-          </ul>
+          </div>
         )}
       </div>
 
-      {lastReflection && (
-        <div className="card border border-purple-500/30">
-          <div className="flex items-center justify-between border-b border-purple-500/20 pb-2 mb-2">
-            <h3 className="text-xs font-bold text-purple-400 cyber-font ">
-              REFLEKSI TERAKHIR
-            </h3>
-            <span className="text-[10px]  text-purple-400/60">{TYPES[lastReflection.type]}</span>
-          </div>
-          <Link to={linkOf(lastReflection)} className="text-sm font-bold text-white hover:text-purple-300 transition-colors">
-            {titleOf(lastReflection)}
-          </Link>
-          <p className="text-[11px]  text-gray-400 mt-0.5">{labelOf(lastReflection)}</p>
-          {snippetOf(lastReflection) && (
-            <p className="mt-2 text-xs  text-gray-700/80 line-clamp-2 bg-black/30 p-2 border-l-2 border-purple-400/50">
-              {snippetOf(lastReflection)}
-            </p>
-          )}
-        </div>
+      {refl && (
+        <Link to={linkOf(refl)} className="card block hover:ring-2 hover:ring-peach">
+          <p className="text-xs text-gray-500">Refleksi terakhir · {TYPES[refl.type]} · {labelOf(refl)}</p>
+          <p className="mt-1 font-semibold">{titleOf(refl)}</p>
+          {snippetOf(refl) && <p className="mt-1 text-sm text-gray-500">{snippetOf(refl)}</p>}
+        </Link>
       )}
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="card text-center"><p className="text-2xl font-bold">{o.totals.daily}</p><p className="text-xs text-gray-500">Jurnal ditulis</p></div>
+        <div className="card text-center"><p className="text-2xl font-bold">{reflectionCount}</p><p className="text-xs text-gray-500">Refleksi</p></div>
+        <div className="card text-center"><p className="text-2xl font-bold">{topMood ? MOODS[topMood - 1] : '-'}</p><p className="text-xs text-gray-500">Suasana tersering</p></div>
+      </div>
     </div>
   )
 }
