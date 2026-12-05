@@ -45,9 +45,9 @@ function Stats() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title="Jurnal harian ditulis" value={totals.daily} note={overview.firstEntryDate ? `Sejak ${overview.firstEntryDate}` : ''} />
-        <Card title="Runtutan saat ini" value={`${streak.current} hari`} note={`Rekor terpanjang: ${streak.longest} hari`} />
-        <Card title="30 hari terakhir" value={`${last30.writtenDays} dari ${last30.windowDays} hari`} note={`${last30.percent}% hari ditulis`} />
-        <Card title="Rata-rata mood" value={mood.average ? `${mood.average} ${MOODS[Math.round(mood.average) - 1]}` : '-'} note={`${mood.count} catatan mood`} />
+        <Card title="Refleksi ditulis" value={totals.weekly + totals.monthly + totals.yearly} note="Mingguan, bulanan, dan tahunan" />
+        <Card title="Hari ditulis" value={`${last30.writtenDays} hari`} note="dalam 30 hari terakhir" />
+        <Card title="Rata-rata suasana" value={mood.average ? `${mood.average} ${MOODS[Math.round(mood.average) - 1]}` : '-'} note={`${mood.count} catatan`} />
       </div>
 
       <div className="card">

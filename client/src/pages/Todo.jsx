@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import api, { getErrorMessage } from '../api/client'
+
+const pad = (n) => String(n).padStart(2, '0')
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d) }
+const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}` }
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+const SECTIONS = [['important', 'Penting'], ['later', 'Tidak Mendesak']]
+const blank = (section) => ({ section, text: '', done: false })
+const normalize = (list) => {
+  const out = [...list]
+  SECTIONS.forEach(([s]) => { if (!out.some((x) => x.section === s)) out.push(blank(s)) })
+  return out
+}
+
+function Lists({ items, update }) {
+  const focus = (i) => setTimeout(() => document.querySelector(`[data-i="${i}"]`)?.focus(), 0)
+  const set = (i, patch) => update(items.map((x, k) => (k === i ? { ...x, ...patch } : x)))
+  const addAfter = (i, sec) => {
+    update([...items.slice(0, i + 1), blank(sec), ...items.slice(i + 1)])
+    focus(i + 1)
+  }
+  const addEnd = (sec) => addAfter(items.map((x) => x.section).lastIndexOf(sec), sec)
+  const remove = (i) => {
+    const sec = items[i].section
+    if (items.filter((x) => x.section === sec).length < 2) return set(i, { text: '', done: false })
+    update(items.filter((_, k) => k !== i))
+    focus(Math.max(i - 1, 0))
+  }
+
+  return SECTIONS.map(([sec, title]) => (
+    <div key={sec} className="card">
+      <h3 className="mb-2 font-semibold">{title}</h3>
+      <ul className="space-y-1">
+        {items.map((x, i) =>
+          x.section !== sec ? null : (
+            <li key={i} className="flex items-center gap-2">
+              <input type="checkbox" checked={x.done} onChange={(e) => set(i, { done: e.target.checked })} className="h-5 w-5 shrink-0 accent-brown" />
+              <input
+                data-i={i}
+                value={x.text}
+                maxLength={500}
+                placeholder="Tulis tugas..."
+                onChange={(e) => set(i, { text: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); addAfter(i, sec) }
+                  else if (e.key === 'Backspace' && x.text === '') { e.preventDefault(); remove(i) }
+                }}
+                className={`w-full border-b border-transparent bg-transparent py-1 text-sm outline-none focus:border-peach-deep ${x.done ? 'line-through opacity-60' : ''}`}
+              />
+            </li>
+          )
+        )}
+      </ul>
+      <button onClick={() => addEnd(sec)} className="mt-2 text-xs text-gray-600 underline">+ Tambah</button>
+    </div>
+  ))
+}
+
+function Todo() {
+  const [today, setToday] = useState(ymd(new Date()))
+  const [sel, setSel] = useState(today)
+  const [view, setView] = useState(today.slice(0, 7))
+  const [items, setItems] = useState(null)
+  const [marks, setMarks] = useState({})
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const queue = useRef(new Map())
+  const busy = useRef(false)
+  const timer = useRef(null)
+  const todayRef = useRef(today)
+
+  const loadMarks = useCallback(
+    (m) => api.get(`/todos/month/${m}`).then((r) => setMarks((p) => ({ ...p, [m]: r.data }))).catch(() => {}),
+    []
+  )
+
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    if (busy.current) return
+    busy.current = true
+    try {
+      while (queue.current.size) {
+        const [date, list] = queue.current.entries().next().value
+        queue.current.delete(date)
+        try {
+          await api.put(`/todos/day/${date}`, { items: list })
+          setStatus('Tersimpan otomatis')
+          loadMarks(date.slice(0, 7))
+        } catch {
+          if (!queue.current.has(date)) queue.current.set(date, list)
+          setStatus('Gagal menyimpan, mencoba lagi...')
+          timer.current = setTimeout(flush, 5000)
+          break
+        }
+      }
+    } finally {
+      busy.current = false
+    }
+  }, [loadMarks])
+
+  // Ikuti jam: ganti hari otomatis saat lewat tengah malam
+  useEffect(() => {
+    const id = setInterval(() => {
+      const t = ymd(new Date())
+      if (t !== todayRef.current) {
+        const prev = todayRef.current
+        todayRef.current = t
+        setToday(t)
+        setSel((s) => (s === prev ? t : s))
+      }
+    }, 30000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    const h = () => document.hidden && flush()
+    document.addEventListener('visibilitychange', h)
+    return () => { document.removeEventListener('visibilitychange', h); flush() }
+  }, [flush])
+
+  useEffect(() => {
+    let off = false
+    setItems(null)
+    setError('')
+    const q = queue.current.get(sel)
+    if (q) { setItems(q); return }
+    api.get(`/todos/day/${sel}`)
+      .then((r) => !off && setItems(normalize(r.data.items)))
+      .catch((e) => !off && setError(getErrorMessage(e)))
+    return () => { off = true }
+  }, [sel])
+
+  useEffect(() => {
+    new Set([sel.slice(0, 7), shift(sel, -1).slice(0, 7), shift(sel, 1).slice(0, 7), view]).forEach(loadMarks)
+  }, [sel, view, loadMarks])
+
+  const update = (next) => {
+    setItems(next)
+    queue.current.set(sel, next)
+    setStatus('Menyimpan...')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(flush, 600)
+  }
+  const pick = (d) => { flush(); setSel(d); setView(d.slice(0, 7)) }
+  const mark = (d) => marks[d.slice(0, 7)]?.[d]
+
+  const [vy, vm] = view.split('-').map(Number)
+  const first = (new Date(vy, vm - 1, 1).getDay() + 6) % 7
+  const dim = new Date(vy, vm, 0).getDate()
+  const selDate = parse(sel)
+  const label = selDate.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <div className="space-y-3 md:hidden">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-semibold">{BULAN[selDate.getMonth()]} {selDate.getFullYear()}</h2>
+          {sel !== today && <button onClick={() => pick(today)} className="btn-secondary">Hari ini</button>}
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {[-1, 0, 1].map((n) => {
+            const d = shift(sel, n)
+            return (
+              <button key={n} onClick={() => pick(d)} className={`rounded-2xl border p-3 text-center ${n === 0 ? 'bg-peach text-ink shadow-sm' : 'bg-white'}`}>
+                <p className="text-xs">{parse(d).toLocaleDateString('id-ID', { weekday: 'short' })}</p>
+                <p className="text-3xl font-semibold">{pad(parse(d).getDate())}</p>
+                <p className="h-3 text-[10px] leading-3">{d === today ? 'Hari ini' : mark(d) ? '●' : ''}</p>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <h2 className="hidden text-2xl font-semibold md:block">To-do</h2>
+
+      <div className="grid gap-4 md:grid-cols-[340px_1fr]">
+        <div className="card hidden self-start md:block">
+          <div className="mb-3 flex items-center justify-between">
+            <button className="btn-secondary" onClick={() => setView(addMonth(view, -1))}>←</button>
+            <p className="font-semibold">{BULAN[vm - 1]} {vy}</p>
+            <button className="btn-secondary" onClick={() => setView(addMonth(view, 1))}>→</button>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs text-gray-500">{HARI.map((h) => <div key={h}>{h}</div>)}</div>
+          <div className="mt-1 grid grid-cols-7 gap-1">
+            {Array.from({ length: first }).map((_, i) => <div key={`b${i}`} />)}
+            {Array.from({ length: dim }, (_, i) => {
+              const d = `${view}-${pad(i + 1)}`
+              return (
+                <button key={d} onClick={() => pick(d)} className={`flex aspect-square flex-col items-center justify-center rounded-xl text-sm ${d === sel ? 'bg-peach text-ink' : 'hover:bg-gray-100'} ${d === today ? 'ring-2 ring-peach-deep' : ''}`}>
+                  {i + 1}
+                  <span className="h-2 text-[8px] leading-2">{mark(d) ? '●' : ''}</span>
+                </button>
+              )
+            })}
+          </div>
+          <button onClick={() => pick(today)} className="btn-secondary mt-3 w-full">Hari ini</button>
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-lg font-semibold">{label}</h3>
+            <span className="text-xs text-gray-500">{status}</span>
+          </div>
+          {error && <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>}
+          {!items && !error && <p className="text-gray-500">Memuat...</p>}
+          {items && <Lists items={items} update={update} />}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default Todo

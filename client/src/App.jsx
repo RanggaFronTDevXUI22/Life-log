@@ -13,6 +13,7 @@ import Dashboard from './pages/Dashboard'
 import FirstSync from './components/FirstSync'
 import EditorTest from './pages/EditorTest'
 import Settings from './pages/Settings'
+import Todo from './pages/Todo'
 
 function App() {
   return (
@@ -32,6 +33,7 @@ function App() {
                 <Route path="/backup" element={<Backup />} />
                 <Route path="/editor-test" element={<EditorTest />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/todo" element={<Todo />} />
               </Route>
             </Routes>
           </BrowserRouter>

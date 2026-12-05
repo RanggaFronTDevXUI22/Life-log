@@ -69,3 +69,15 @@ model JournalAnswer {
 
   @@index([entryId])
 }
+
+model TodoItem {
+  id        Int      @id @default(autoincrement())
+  date      String   // YYYY-MM-DD
+  section   String   // important | later
+  text      String   @default("")
+  done      Boolean  @default(false)
+  position  Int
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+}

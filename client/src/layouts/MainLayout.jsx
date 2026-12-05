@@ -9,6 +9,7 @@ const MORE = ['/settings', '/history', '/stats', '/templates', '/backup']
 const menus = [
   { to: '/dashboard', label: 'Beranda', icon: '🏡', match: (p) => p === '/dashboard' },
   { to: '/', label: 'Jurnal', icon: '✍️', match: (p) => p === '/' },
+    { to: '/todo', label: 'To-do', icon: '✅', match: (p) => p.startsWith('/todo') },
   { to: '/reflections', label: 'Refleksi', icon: '🔭', match: (p) => p.startsWith('/reflections') },
   { to: '/calendar', label: 'Kalender', icon: '📅', match: (p) => p.startsWith('/calendar') },
   { to: '/settings', label: 'Pengaturan', icon: '⚙️', match: (p) => MORE.some((x) => p.startsWith(x)) },
