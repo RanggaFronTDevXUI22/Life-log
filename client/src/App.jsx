@@ -14,6 +14,9 @@ import FirstSync from './components/FirstSync'
 import EditorTest from './pages/EditorTest'
 import Settings from './pages/Settings'
 import Todo from './pages/Todo'
+import Notes from './pages/Notes'
+import Study from './pages/Study'
+
 
 function App() {
   return (
@@ -34,6 +37,8 @@ function App() {
                 <Route path="/editor-test" element={<EditorTest />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/todo" element={<Todo />} />
+                <Route path="/notes" element={<Notes />} />
+                <Route path="/study" element={<Study />} />
               </Route>
             </Routes>
           </BrowserRouter>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
+import TodoTabs from '../components/TodoTabs'
 
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -156,6 +157,7 @@ function Todo() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
+      <TodoTabs />
       <div className="space-y-3 md:hidden">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-semibold">{BULAN[selDate.getMonth()]} {selDate.getFullYear()}</h2>

@@ -81,3 +81,36 @@ model TodoItem {
 
   @@index([date])
 }
+
+model StudyPlan {
+  id        Int          @id @default(autoincrement())
+  weekday   Int          // 1 = Senin ... 7 = Minggu
+  title     String
+  startTime String?      // "HH:MM", boleh kosong
+  note      String?
+  position  Int          @default(0)
+  checks    StudyCheck[]
+
+  @@index([weekday])
+}
+
+model StudyCheck {
+  id     Int       @id @default(autoincrement())
+  date   String    // YYYY-MM-DD
+  planId Int
+  plan   StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, date])
+  @@index([date])
+}
+
+model LearnNote {
+  id        Int      @id @default(autoincrement())
+  date      String   // YYYY-MM-DD
+  title     String   @default("")
+  body      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+}

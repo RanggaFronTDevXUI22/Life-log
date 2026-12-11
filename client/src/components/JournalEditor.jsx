@@ -17,7 +17,7 @@ function AutoNumberTextarea({ value, onChange, rows = 4 }) {
 
       const lineStart = val.lastIndexOf('\n', selectionStart - 1) + 1
       const currentLine = val.slice(lineStart, selectionStart)
-      const match = currentLine.match(/^(\s*)(\d+)\.\s*/)
+      const match = String(currentLine ?? '').match(/^(\s*)(\d+)\.\s*/)
 
       if (match) {
         e.preventDefault()

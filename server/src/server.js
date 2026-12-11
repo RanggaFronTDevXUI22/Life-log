@@ -13,6 +13,8 @@ const { ensureDailyBackup } = require('./utils/backup');
 const path = require('path');
 const syncRoutes = require('./routes/syncRoutes');
 const todoRoutes = require('./routes/todoRoutes');
+const studyRoutes = require('./routes/studyRoutes');
+const notesRoutes = require('./routes/notesRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -51,6 +53,8 @@ app.get(/^\/(?!api).*/, (req, res) => {
   res.sendFile(path.join(clientDist, 'index.html'));
 });
 
+app.use('/api/study', studyRoutes);
+app.use('/api/notes', notesRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
