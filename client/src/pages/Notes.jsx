@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { DayStrip, MonthCalendar, ymd, parse } from '../components/DayPicker'
 import TodoTabs from '../components/TodoTabs'
+import Markdown from '../components/Markdown'
 
 function NoteCard({ n, autoFocus, onDelete }) {
   const [v, setV] = useState({ title: n.title, body: n.body })
@@ -10,6 +11,7 @@ function NoteCard({ n, autoFocus, onDelete }) {
   const dirty = useRef(false)
   const timer = useRef(null)
   const bodyRef = useRef(null)
+  const [view, setView] = useState('edit')
 
   const save = useCallback(async () => {
     clearTimeout(timer.current)
@@ -36,31 +38,48 @@ function NoteCard({ n, autoFocus, onDelete }) {
     timer.current = setTimeout(save, 800)
   }
 
-  return (
+    return (
     <div className="card space-y-2">
-      <input
-        value={v.title}
-        autoFocus={autoFocus}
-        maxLength={200}
-        onChange={(e) => change({ title: e.target.value })}
-        onBlur={save}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); bodyRef.current?.focus() } }}
-        placeholder="Judul: apa yang kamu pelajari?"
-        className="w-full border-b border-transparent bg-transparent py-1 text-lg font-semibold outline-none focus:border-peach-deep"
-      />
-      <textarea
-        ref={bodyRef}
-        value={v.body}
-        maxLength={20000}
-        rows={6}
-        onChange={(e) => change({ body: e.target.value })}
-        onBlur={save}
-        placeholder="Tulis ringkasan, poin penting, atau pertanyaan yang tersisa..."
-        className="input w-full"
-      />
-      <div className="flex items-center justify-between text-xs text-gray-500">
-        <span>{st}</span>
-        <button onClick={() => onDelete(n, latest.current)} className="text-red-600 hover:underline">Hapus</button>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-1">
+          <button onClick={() => setView('edit')} className={view === 'edit' ? 'btn-primary' : 'btn-secondary'}>Tulis</button>
+          <button onClick={() => { save(); setView('view') }} className={view === 'view' ? 'btn-primary' : 'btn-secondary'}>Tampilan</button>
+        </div>
+        <span className="text-xs text-gray-500">{st}</span>
+      </div>
+
+      {view === 'edit' ? (
+        <>
+          <input
+            value={v.title}
+            autoFocus={autoFocus}
+            maxLength={200}
+            onChange={(e) => change({ title: e.target.value })}
+            onBlur={save}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); bodyRef.current?.focus() } }}
+            placeholder="Judul: apa yang kamu pelajari?"
+            className="w-full border-b border-transparent bg-transparent py-1 text-lg font-semibold outline-none focus:border-peach-deep"
+          />
+          <textarea
+            ref={bodyRef}
+            value={v.body}
+            maxLength={20000}
+            rows={12}
+            onChange={(e) => change({ body: e.target.value })}
+            onBlur={save}
+            placeholder="# Judul&#10;**Waktu:** 21.00&#10;- poin&#10;- [ ] tugas"
+            className="input w-full font-mono text-xs"
+          />
+        </>
+      ) : (
+        <div className="space-y-2 pt-1">
+          <h1 className="font-serif text-2xl font-bold text-brown">{v.title || 'Tanpa judul'}</h1>
+          <Markdown text={v.body} />
+        </div>
+      )}
+
+      <div className="flex justify-end">
+        <button onClick={() => onDelete(n, latest.current)} className="text-xs text-red-600 hover:underline">Hapus</button>
       </div>
     </div>
   )
