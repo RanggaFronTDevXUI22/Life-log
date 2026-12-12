@@ -40,17 +40,23 @@ function Lists({ items, update }) {
           x.section !== sec ? null : (
             <li key={i} className="flex items-center gap-2">
               <input type="checkbox" checked={x.done} onChange={(e) => set(i, { done: e.target.checked })} className="h-5 w-5 shrink-0 accent-brown" />
-              <input
+              <textarea
                 data-i={i}
+                rows={1}
                 value={x.text}
                 maxLength={500}
                 placeholder="Tulis tugas..."
                 onChange={(e) => set(i, { text: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); addAfter(i, sec) }
-                  else if (e.key === 'Backspace' && x.text === '') { e.preventDefault(); remove(i) }
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    addAfter(i, sec)
+                  } else if (e.key === 'Backspace' && x.text === '') {
+                    e.preventDefault()
+                    remove(i)
+                  }
                 }}
-                className={`w-full border-b border-transparent bg-transparent py-1 text-sm outline-none focus:border-peach-deep ${x.done ? 'line-through opacity-60' : ''}`}
+                className={`field-sizing-content w-full resize-none border-b border-transparent bg-transparent py-1 text-sm outline-none focus:border-peach-deep ${x.done ? 'line-through opacity-60' : ''}`}
               />
             </li>
           )
