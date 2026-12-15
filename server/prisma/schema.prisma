@@ -13,6 +13,7 @@ model JournalTemplate {
   name      String
   isActive  Boolean            @default(false)
   createdAt DateTime           @default(now())
+  color     String             @default("")
   updatedAt DateTime           @updatedAt
   questions TemplateQuestion[]
   entries   JournalEntry[]
@@ -45,6 +46,7 @@ model JournalEntry {
   status       String           @default("draft") // draft | final
   templateName String
   createdAt    DateTime         @default(now())
+  color        String           @default("")
   updatedAt    DateTime         @updatedAt
   templateId   Int?
   template     JournalTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
@@ -77,6 +79,7 @@ model TodoItem {
   text      String   @default("")
   done      Boolean  @default(false)
   position  Int
+  color     String   @default("")
   updatedAt DateTime @updatedAt
 
   @@index([date])
@@ -110,6 +113,7 @@ model LearnNote {
   title     String   @default("")
   body      String   @default("")
   createdAt DateTime @default(now())
+  color     String   @default("")
   updatedAt DateTime @updatedAt
 
   @@index([date])

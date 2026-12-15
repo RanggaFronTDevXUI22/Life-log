@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import TodoTabs from '../components/TodoTabs'
 
@@ -15,6 +15,56 @@ const normalize = (list) => {
   const out = [...list]
   SECTIONS.forEach(([s]) => { if (!out.some((x) => x.section === s)) out.push(blank(s)) })
   return out
+}
+
+function periodClass(text = '') {
+  const s = text.toLowerCase()
+  if (s.includes('(malam')) return 'bg-violet-600 text-white'
+  if (s.includes('(pagi')) return 'bg-emerald-400 text-white'
+  if (s.includes('(sore')) return 'bg-orange-500 text-white'
+  if (s.includes('(siang')) return 'bg-amber-400 text-white'
+  return 'bg-transparent'
+}
+
+function Line({ value, className = '', ...rest }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      className={`block w-full resize-none overflow-hidden rounded-lg px-2 py-1 text-sm outline-none transition-all duration-300 ${className}`}
+      {...rest}
+    />
+  )
+}
+
+let audioCtx = null
+function chime() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)()
+    const t = audioCtx.currentTime
+    ;[660, 880].forEach((f, i) => {
+      const o = audioCtx.createOscillator()
+      const g = audioCtx.createGain()
+      o.frequency.value = f
+      o.connect(g)
+      g.connect(audioCtx.destination)
+      g.gain.setValueAtTime(0.0001, t + i * 0.12)
+      g.gain.exponentialRampToValueAtTime(0.15, t + i * 0.12 + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.3)
+      o.start(t + i * 0.12)
+      o.stop(t + i * 0.12 + 0.32)
+    })
+  } catch {
+    // browser tanpa audio: diam saja
+  }
 }
 
 function Lists({ items, update }) {
@@ -38,11 +88,18 @@ function Lists({ items, update }) {
       <ul className="space-y-1">
         {items.map((x, i) =>
           x.section !== sec ? null : (
-            <li key={i} className="flex items-center gap-2">
-              <input type="checkbox" checked={x.done} onChange={(e) => set(i, { done: e.target.checked })} className="h-5 w-5 shrink-0 accent-brown" />
-              <textarea
+            <li key={i} className={`flex items-start gap-2 ${x.done ? 'pop' : ''}`}>
+              <input
+                type="checkbox"
+                checked={x.done}
+                onChange={(e) => {
+                  set(i, { done: e.target.checked })
+                  if (e.target.checked) chime()
+                }}
+                className="mt-2 h-5 w-5 shrink-0 accent-brown"
+              />
+              <Line
                 data-i={i}
-                rows={1}
                 value={x.text}
                 maxLength={500}
                 placeholder="Tulis tugas..."
@@ -56,7 +113,7 @@ function Lists({ items, update }) {
                     remove(i)
                   }
                 }}
-                className={`field-sizing-content w-full resize-none border-b border-transparent bg-transparent py-1 text-sm outline-none focus:border-peach-deep ${x.done ? 'line-through opacity-60' : ''}`}
+                className={`px-2 py-1 text-sm outline-none ${periodClass(x.text)} ${x.done ? 'line-through opacity-60' : ''}`}
               />
             </li>
           )
