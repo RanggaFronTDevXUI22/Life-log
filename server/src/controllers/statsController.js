@@ -10,24 +10,33 @@ function shiftDay(str, n) {
 }
 
 function moodOf(row) {
-  const a = row.answers.find((x) => x.inputType === 'mood' && /^[1-5]$/.test(x.value));
+  const a = (row.answers || []).find((x) => x.inputType === 'mood' && /^[1-5]$/.test(x.value));
   return a ? Number(a.value) : null;
 }
 
-// Hanya entri yang punya minimal satu jawaban terisi
+// Dua query datar, tanpa relasi bersarang
 async function loadFilled(type, extraWhere = {}) {
-  const rows = await prisma.journalEntry.findMany({
+  const entries = await prisma.journalEntry.findMany({
     where: { type, ...extraWhere },
-    select: {
-      id: true,
-      periodKey: true,
-      periodStart: true,
-      status: true,
-      answers: { select: { inputType: true, value: true } },
-    },
+    select: { id: true, periodKey: true, periodStart: true, status: true },
     orderBy: { periodStart: 'asc' },
   });
-  return rows.filter((r) => r.answers.some((a) => a.value !== ''));
+  if (entries.length === 0) return [];
+
+  const answers = await prisma.journalAnswer.findMany({
+    where: { entryId: { in: entries.map((e) => e.id) } },
+    select: { entryId: true, inputType: true, value: true },
+  });
+
+  const byEntry = new Map();
+  for (const a of answers) {
+    if (!byEntry.has(a.entryId)) byEntry.set(a.entryId, []);
+    byEntry.get(a.entryId).push(a);
+  }
+
+  return entries
+    .map((e) => ({ ...e, answers: byEntry.get(e.id) || [] }))
+    .filter((r) => r.answers.some((a) => a.value !== ''));
 }
 
 async function overview(req, res, next) {

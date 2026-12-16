@@ -2,6 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const { DatabaseSync } = require('node:sqlite');
 const prisma = require('./prisma');
 const { badRequest } = require('./helpers');
 
@@ -12,11 +13,17 @@ const KEEP = 30;
 
 let busy = false;
 
-// Lokasi file database, dibaca dari DATABASE_URL (relatif terhadap folder prisma)
+// Lokasi file database, dibaca dari DATABASE_URL (mendukung relatif terhadap server maupun folder prisma)
 function dbPath() {
-  const url = (process.env.DATABASE_URL || 'file:./lifelog.db').replace(/^"|"$/g, '');
+  const url = (process.env.DATABASE_URL || 'file:./prisma/dev.db').replace(/^"|"$/g, '');
   const p = url.replace(/^file:/, '');
-  return path.isAbsolute(p) ? p : path.resolve(SERVER_DIR, 'prisma', p);
+  if (path.isAbsolute(p)) return p;
+
+  const fromServer = path.resolve(SERVER_DIR, p);
+  const fromPrisma = path.resolve(SERVER_DIR, 'prisma', p);
+  if (fs.existsSync(fromServer)) return fromServer;
+  if (fs.existsSync(fromPrisma)) return fromPrisma;
+  return p.startsWith('prisma') || p.startsWith('./prisma') ? fromServer : fromPrisma;
 }
 
 function stamp() {
@@ -38,10 +45,25 @@ function listFiles() {
 }
 
 async function makeBackup(rotate = true) {
+  const sourceDb = dbPath();
+  if (!fs.existsSync(sourceDb)) {
+    throw new Error(`File database sumber tidak ditemukan: ${sourceDb}`);
+  }
+
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   const name = `lifelog_${stamp()}.db`;
-  const target = path.join(BACKUP_DIR, name).replace(/'/g, "''");
-  await prisma.$executeRawUnsafe(`VACUUM INTO '${target}'`);
+  const outFile = path.join(BACKUP_DIR, name);
+  fs.rmSync(outFile, { force: true });
+
+  // Snapshot atomik via node:sqlite tanpa memutus koneksi Prisma yang aktif
+  const db = new DatabaseSync(sourceDb);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000;');
+    db.exec(`VACUUM INTO '${outFile.replace(/'/g, "''")}'`);
+  } finally {
+    db.close();
+  }
+
   if (rotate) {
     listFiles()
       .slice(KEEP)
@@ -93,25 +115,33 @@ async function restoreBackup(name) {
   try {
     const safetyBackup = await makeBackup(false);
 
-    await prisma.$disconnect();
-    const target = dbPath();
-    fs.copyFileSync(source, target);
-    for (const ext of ['-wal', '-shm', '-journal']) {
-      fs.rmSync(target + ext, { force: true });
+    if (typeof prisma.$disconnect === 'function') {
+      await prisma.$disconnect();
     }
-
-    let migrated = true;
-    let warning = null;
     try {
-      await migrateDeploy();
-    } catch (e) {
-      migrated = false;
-      warning =
-        'Data dipulihkan, tetapi pembaruan schema gagal. Jalankan "npx prisma migrate deploy" di folder server.';
-      console.error('migrate deploy gagal:', e.message);
-    }
+      const target = dbPath();
+      fs.copyFileSync(source, target);
+      for (const ext of ['-wal', '-shm', '-journal']) {
+        fs.rmSync(target + ext, { force: true });
+      }
 
-    return { safetyBackup, migrated, warning };
+      let migrated = true;
+      let warning = null;
+      try {
+        await migrateDeploy();
+      } catch (e) {
+        migrated = false;
+        warning =
+          'Data dipulihkan, tetapi pembaruan schema gagal. Jalankan "npx prisma migrate deploy" di folder server.';
+        console.error('migrate deploy gagal:', e.message);
+      }
+
+      return { safetyBackup, migrated, warning };
+    } finally {
+      if (typeof prisma.$connect === 'function') {
+        await prisma.$connect();
+      }
+    }
   } finally {
     busy = false;
   }
