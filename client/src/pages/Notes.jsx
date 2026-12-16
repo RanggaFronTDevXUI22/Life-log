@@ -2,16 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { DayStrip, MonthCalendar, ymd, parse } from '../components/DayPicker'
 import TodoTabs from '../components/TodoTabs'
+import AutoText from '../components/AutoText'
 import Markdown from '../components/Markdown'
 
 function NoteCard({ n, autoFocus, onDelete }) {
   const [v, setV] = useState({ title: n.title, body: n.body })
   const [st, setSt] = useState('')
+  const [view, setView] = useState('edit')
   const latest = useRef(v)
   const dirty = useRef(false)
   const timer = useRef(null)
   const bodyRef = useRef(null)
-  const [view, setView] = useState('edit')
 
   const save = useCallback(async () => {
     clearTimeout(timer.current)
@@ -26,7 +27,7 @@ function NoteCard({ n, autoFocus, onDelete }) {
     }
   }, [n.id])
 
-  useEffect(() => () => { save() }, [save]) // simpan sisa ketikan saat pindah tanggal/halaman
+  useEffect(() => () => { save() }, [save])
 
   const change = (patch) => {
     const next = { ...latest.current, ...patch }
@@ -38,7 +39,7 @@ function NoteCard({ n, autoFocus, onDelete }) {
     timer.current = setTimeout(save, 800)
   }
 
-    return (
+  return (
     <div className="card space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex gap-1">
@@ -60,15 +61,14 @@ function NoteCard({ n, autoFocus, onDelete }) {
             placeholder="Judul: apa yang kamu pelajari?"
             className="w-full border-b border-transparent bg-transparent py-1 text-lg font-semibold outline-none focus:border-peach-deep"
           />
-          <textarea
+          <AutoText
             ref={bodyRef}
             value={v.body}
             maxLength={20000}
-            rows={12}
             onChange={(e) => change({ body: e.target.value })}
             onBlur={save}
             placeholder="# Judul&#10;**Waktu:** 21.00&#10;- poin&#10;- [ ] tugas"
-            className="input w-full font-mono text-xs"
+            className="input font-mono text-xs"
           />
         </>
       ) : (
@@ -93,7 +93,6 @@ function Notes() {
   const [error, setError] = useState('')
   const todayRef = useRef(today)
 
-  // Ikuti jam: ganti hari otomatis saat lewat tengah malam
   useEffect(() => {
     const id = setInterval(() => {
       const t = ymd(new Date())
@@ -154,7 +153,7 @@ function Notes() {
           {error && <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>}
           {!notes && !error && <p className="text-gray-500">Memuat...</p>}
           {notes && notes.length === 0 && (
-            <p className="card text-sm text-gray-500">Belum ada catatan untuk hari ini. Tulis apa yang kamu pelajari lewat tombol <b>+ Catatan</b>.</p>
+            <p className="card text-sm text-gray-500">Belum ada catatan untuk hari ini. Tulis lewat tombol <b>+ Catatan</b>.</p>
           )}
           {notes && notes.map((n) => <NoteCard key={n.id} n={n} autoFocus={n.id === focusId} onDelete={del} />)}
         </div>

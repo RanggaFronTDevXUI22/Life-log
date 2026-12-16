@@ -1,6 +1,5 @@
 import { Fragment } from 'react'
 
-// Format sebaris: **tebal**, *miring*, `kode`
 function inline(text) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((p, i) => {
     if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={i}>{p.slice(2, -2)}</strong>
