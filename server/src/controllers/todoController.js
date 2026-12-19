@@ -44,10 +44,10 @@ async function putDay(req, res, next) {
     periodFor('daily', date);
     const list = req.body?.items;
     if (!Array.isArray(list) || list.length > 100) throw badRequest('items harus berupa daftar (maksimal 100)');
-    const data = list.map((it, i) => {
+       const data = list.map((it, i) => {
       if (!SECTIONS.includes(it?.section)) throw badRequest('Bagian harus important atau later');
       if (typeof it.text !== 'string' || it.text.length > 500) throw badRequest('Teks harus berupa teks (maksimal 500 karakter)');
-      return { date, section: it.section, text: it.text, done: it.done === true, position: i };
+      return { date, section: it.section, text: it.text, done: it.done === true, position: i, updatedAt: new Date() };
     });
     await prisma.$transaction([
       prisma.todoItem.deleteMany({ where: { date } }),

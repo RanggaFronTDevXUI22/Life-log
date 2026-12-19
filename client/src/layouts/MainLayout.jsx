@@ -75,23 +75,31 @@
           </main>
         </div>
 
-        {/* Bottom navigation (HP) */}
-        <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-white/95 px-1 pt-2 backdrop-blur md:hidden"
-          style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+              {/* Bottom navigation (HP), gaya Instagram */}
+          <nav
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-white/20 bg-white/40 backdrop-blur-md md:hidden"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          {menus.map((m) => (
-            <Link
-              key={m.to}
-              to={m.to}
-              className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium ${
-                (m.match ? m.match(pathname) : pathname === m.to) ? 'bg-peach/50 text-ink' : 'text-gray-500'
-              }`}
-            >
-              <span className="text-xl leading-none">{m.icon}</span>
-              {m.label}
-            </Link>
-          ))}
+          <div className="grid grid-cols-6">
+            {menus.map((m) => {
+              const active = m.match ? m.match(pathname) : pathname === m.to
+              return (
+                <Link
+                  key={m.to}
+                  to={m.to}
+                  className="relative flex flex-col items-center justify-center gap-0.5 py-2"
+                >
+                  {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brown" />}
+                  <span className={`text-2xl leading-none transition-transform ${active ? 'scale-110' : 'opacity-60 grayscale'}`}>
+                    {m.icon}
+                  </span>
+                  <span className={`text-[10px] ${active ? 'font-semibold text-ink' : 'text-gray-500'}`}>
+                    {m.label}
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
         </nav>
       </div>
     )
