@@ -67,7 +67,18 @@ function chime() {
   }
 }
 
-function Lists({ items, update }) {
+const COLORS = ['', 'yellow', 'orange', 'purple', 'green']
+const CLS = {
+  '': 'bg-transparent',
+  yellow: 'bg-amber-400 text-white',
+  orange: 'bg-orange-500 text-white',
+  purple: 'bg-violet-600 text-white',
+  green: 'bg-emerald-400 text-white',
+}
+const getColor = (key) => localStorage.getItem(`todo-color-${key}`) || ''
+const setColor = (key, c) => localStorage.setItem(`todo-color-${key}`, c)
+
+function Lists({ items, update, sel }) {
   const focus = (i) => setTimeout(() => document.querySelector(`[data-i="${i}"]`)?.focus(), 0)
   const set = (i, patch) => update(items.map((x, k) => (k === i ? { ...x, ...patch } : x)))
   const addAfter = (i, sec) => {
@@ -96,7 +107,7 @@ function Lists({ items, update }) {
                   set(i, { done: e.target.checked })
                   if (e.target.checked) chime()
                 }}
-                className="mt-2 h-5 w-5 shrink-0 accent-brown"
+                className="mt-2 h-6 w-6 shrink-0 accent-brown"
               />
               <Line
                 data-i={i}
@@ -115,6 +126,16 @@ function Lists({ items, update }) {
                 }}
                 className={`px-2 py-1 text-sm outline-none ${periodClass(x.text)} ${x.done ? 'line-through opacity-60' : ''}`}
               />
+                            <div className="flex shrink-0 gap-1 pt-2">
+                {COLORS.map((c) => (
+                  <button
+                    key={c || 'none'}
+                    type="button"
+                    onClick={() => { setColor(`${sel}-${i}`, c); update(items) }}
+                    className={`h-5 w-5 rounded-full border ${CLS[c]} ${getColor(`${sel}-${i}`) === c ? 'ring-2 ring-offset-1' : ''}`}
+                  />
+                ))}
+              </div>
             </li>
           )
         )}
@@ -156,7 +177,7 @@ function Todo() {
           loadMarks(date.slice(0, 7))
         } catch {
           if (!queue.current.has(date)) queue.current.set(date, list)
-          setStatus('Gagal menyimpan, mencoba lagi...')
+          setStatus('Gagal menyimpan. Ketuk Simpan ulang')
           timer.current = setTimeout(flush, 5000)
           break
         }
@@ -266,13 +287,20 @@ function Todo() {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-lg font-semibold">{label}</h3>
-            <span className="text-xs text-gray-500">{status}</span>
+            <div className="flex items-center gap-2">
+              <span className={`text-xs ${status.startsWith('Gagal') ? 'text-red-600' : 'text-gray-500'}`}>
+                {status || 'Siap'}
+              </span>
+              {status.startsWith('Gagal') && (
+                <button onClick={flush} className="btn-secondary text-xs">Simpan ulang</button>
+              )}
+            </div>
           </div>
           {error && <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>}
           {!items && !error && <p className="text-gray-500">Memuat...</p>}
-          {items && <Lists items={items} update={update} />}
+          {items && <Lists items={items} update={update} sel={sel} />}
         </div>
       </div>
     </div>

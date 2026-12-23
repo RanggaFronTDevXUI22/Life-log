@@ -168,12 +168,8 @@ async function pull(req, res, next) {
   try {
     const since = req.query.since ? new Date(req.query.since) : new Date(0);
     if (isNaN(since.getTime())) throw badRequest('since tidak valid');
-    const rows = await prisma.journalEntry.findMany({
-      where: { updatedAt: { gte: since }, uuid: { not: null } },
-      include: withAnswers,
-      orderBy: { updatedAt: 'asc' },
-      take: 501,
-    });
+    const data = await prisma.journalEntry.findUnique({ where: { id } });
+    const [withAns] = await attachAnswers([data]);
     res.json({
       serverTime: new Date().toISOString(),
       hasMore: rows.length > 500,

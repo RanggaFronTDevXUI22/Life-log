@@ -62,21 +62,18 @@ async function getAll(req, res, next) {
     }
 
     // Entri yang semua jawabannya kosong tidak pernah ditampilkan
-    const and = [{ answers: { some: { value: { not: '' } } } }];
-    if (search) and.push({ answers: { some: { value: { contains: search } } } });
-    where.AND = and;
+    const hits = await prisma.journalAnswer.findMany({
+    where: { value: search ? { contains: search, not: '' } : { not: '' } },
+     select: { entryId: true },
+    });
+    where.id = { in: [...new Set(hits.map((h) => h.entryId))] };
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
-    const data = await prisma.journalEntry.findMany({
-      where,
-      include: withAnswers,
-      orderBy: [{ periodStart: 'desc' }, { id: 'desc' }],
-      take: limit,
-      skip: offset,
-    });
-    res.json(data.map(shapeEntry));
+    const data = await prisma.journalEntry.findUnique({ where: { id } });
+    const [withAns] = await attachAnswers([data]);
+    res.json(shapeEntry(withAns));
   } catch (err) {
     next(err);
   }
@@ -87,12 +84,10 @@ async function getByPeriod(req, res, next) {
     const { type, periodKey } = req.params;
     checkType(type);
     if (!periodFromKey(type, periodKey)) throw badRequest('Kunci periode tidak valid');
-    const data = await prisma.journalEntry.findUnique({
-      where: { type_periodKey: { type, periodKey } },
-      include: withAnswers,
-    });
+    const data = await prisma.journalEntry.findUnique({ where: { id } });
+    const [withAns] = await attachAnswers([data]);
     if (!data) throw notFound('Belum ada entri untuk periode ini');
-    res.json(shapeEntry(data));
+    res.json(shapeEntry(withAns));
   } catch (err) {
     next(err);
   }
@@ -100,24 +95,17 @@ async function getByPeriod(req, res, next) {
 
 async function getOne(req, res, next) {
   try {
-    const data = await prisma.journalEntry.findUnique({
-      where: { id: parseId(req.params.id) },
-      include: withAnswers,
-    });
+    const data = await prisma.journalEntry.findUnique({ where: { id } });
+    const [withAns] = await attachAnswers([data]);
     if (!data) throw notFound('Entri tidak ditemukan');
-    res.json(shapeEntry(data));
+    res.json(shapeEntry(withAns));
   } catch (err) {
     next(err);
   }
 }
 
-async function findEntry(type, periodKey) {
-  return prisma.journalEntry.findUnique({
-    where: { type_periodKey: { type, periodKey } },
-    include: withAnswers,
-  });
-}
-
+const data = await prisma.journalEntry.findUnique({ where: { id } });
+const [withAns] = await attachAnswers([data]);
 async function save(req, res, next) {
   try {
     const { type, periodKey } = req.params;
@@ -227,8 +215,9 @@ async function save(req, res, next) {
       }
     }
 
-    const saved = await prisma.journalEntry.findUnique({ where: { id }, include: withAnswers });
-    res.status(created ? 201 : 200).json(shapeEntry(saved));
+   const data = await prisma.journalEntry.findUnique({ where: { id } });
+    const [withAns] = await attachAnswers([data]);
+    res.status(created ? 201 : 200).json(shapeEntry(withAns));
   } catch (err) {
     next(err);
   }

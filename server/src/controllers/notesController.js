@@ -17,7 +17,7 @@ async function getDay(req, res, next) {
 async function create(req, res, next) {
   try {
     periodFor('daily', req.params.date);
-    const n = await prisma.learnNote.create({ data: { date: req.params.date } });
+  const n = await prisma.learnNote.create({ data: { date: req.params.date, updatedAt: new Date() } });
     res.status(201).json(shape(n));
   } catch (err) {
     next(err);
@@ -30,7 +30,7 @@ async function update(req, res, next) {
     if (typeof title !== 'string' || typeof body !== 'string') throw badRequest('Judul dan isi harus berupa teks');
     if (title.length > 200) throw badRequest('Judul maksimal 200 karakter');
     if (body.length > 20000) throw badRequest('Isi maksimal 20.000 karakter');
-    const n = await prisma.learnNote.update({ where: { id: parseId(req.params.id) }, data: { title, body } });
+    const n = await prisma.learnNote.update({ where: { id: parseId(req.params.id) }, data: { title, body, updatedAt: new Date() } });
     res.json(shape(n));
   } catch (err) {
     next(err);
