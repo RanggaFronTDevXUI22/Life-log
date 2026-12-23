@@ -1,6 +1,7 @@
 const prisma = require('../utils/prisma');
 const { badRequest, parseId } = require('../utils/helpers');
 const { periodFor, periodFromKey, todayStr } = require('../utils/periods');
+const { attachAnswers } = require('../utils/relations');
 
 const TYPES = ['daily', 'weekly', 'monthly', 'yearly'];
 const withAnswers = { answers: { orderBy: { position: 'asc' } } };
@@ -60,20 +61,22 @@ async function getAll(req, res, next) {
       if (from) where.periodStart.gte = from;
       if (to) where.periodStart.lte = to;
     }
-
-    // Entri yang semua jawabannya kosong tidak pernah ditampilkan
     const hits = await prisma.journalAnswer.findMany({
-    where: { value: search ? { contains: search, not: '' } : { not: '' } },
-     select: { entryId: true },
+      where: search ? { value: { contains: search, not: '' } } : { value: { not: '' } },
+      select: { entryId: true },
     });
     where.id = { in: [...new Set(hits.map((h) => h.entryId))] };
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
-
-    const data = await prisma.journalEntry.findUnique({ where: { id } });
-    const [withAns] = await attachAnswers([data]);
-    res.json(shapeEntry(withAns));
+    const rows = await prisma.journalEntry.findMany({
+      where,
+      orderBy: [{ periodStart: 'desc' }, { id: 'desc' }],
+      take: limit,
+      skip: offset,
+    });
+    const data = await attachAnswers(rows);
+    res.json(data.map(shapeEntry));
   } catch (err) {
     next(err);
   }
@@ -84,9 +87,11 @@ async function getByPeriod(req, res, next) {
     const { type, periodKey } = req.params;
     checkType(type);
     if (!periodFromKey(type, periodKey)) throw badRequest('Kunci periode tidak valid');
-    const data = await prisma.journalEntry.findUnique({ where: { id } });
-    const [withAns] = await attachAnswers([data]);
-    if (!data) throw notFound('Belum ada entri untuk periode ini');
+    const entry = await prisma.journalEntry.findUnique({
+      where: { type_periodKey: { type, periodKey } },
+    });
+    if (!entry) throw notFound('Belum ada entri untuk periode ini');
+    const [withAns] = await attachAnswers([entry]);
     res.json(shapeEntry(withAns));
   } catch (err) {
     next(err);
@@ -95,17 +100,17 @@ async function getByPeriod(req, res, next) {
 
 async function getOne(req, res, next) {
   try {
-    const data = await prisma.journalEntry.findUnique({ where: { id } });
-    const [withAns] = await attachAnswers([data]);
-    if (!data) throw notFound('Entri tidak ditemukan');
+    const entry = await prisma.journalEntry.findUnique({
+      where: { id: parseId(req.params.id) },
+    });
+    if (!entry) throw notFound('Entri tidak ditemukan');
+    const [withAns] = await attachAnswers([entry]);
     res.json(shapeEntry(withAns));
   } catch (err) {
     next(err);
   }
 }
 
-const data = await prisma.journalEntry.findUnique({ where: { id } });
-const [withAns] = await attachAnswers([data]);
 async function save(req, res, next) {
   try {
     const { type, periodKey } = req.params;
@@ -215,7 +220,9 @@ async function save(req, res, next) {
       }
     }
 
-   const data = await prisma.journalEntry.findUnique({ where: { id } });
+   const data = await prisma.journalEntry.findUnique({
+  where: { type_periodKey: { type, periodKey } },
+});
     const [withAns] = await attachAnswers([data]);
     res.status(created ? 201 : 200).json(shapeEntry(withAns));
   } catch (err) {

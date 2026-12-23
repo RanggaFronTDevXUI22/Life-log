@@ -30,9 +30,9 @@ async function getDay(req, res, next) {
     const items = await prisma.todoItem.findMany({
       where: { date: req.params.date },
       orderBy: { position: 'asc' },
-      select: { section: true, text: true, done: true },
+      select: { section: true, text: true, done: true, color: true },
     });
-    res.json({ items });
+    res.json({items: items.map((x) => ({ ...x })),});
   } catch (err) {
     next(err);
   }
@@ -47,7 +47,11 @@ async function putDay(req, res, next) {
        const data = list.map((it, i) => {
       if (!SECTIONS.includes(it?.section)) throw badRequest('Bagian harus important atau later');
       if (typeof it.text !== 'string' || it.text.length > 500) throw badRequest('Teks harus berupa teks (maksimal 500 karakter)');
-      return { date, section: it.section, text: it.text, done: it.done === true, position: i, updatedAt: new Date() };
+      return {
+      date, section: it.section, text: it.text, done: it.done === true,
+      position: i, updatedAt: new Date(),
+      color: ['', 'yellow', 'orange', 'purple', 'green'].includes(it.color) ? it.color : '',
+      };
     });
     await prisma.$transaction([
       prisma.todoItem.deleteMany({ where: { date } }),

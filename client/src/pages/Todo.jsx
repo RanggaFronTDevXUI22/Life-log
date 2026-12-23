@@ -75,8 +75,6 @@ const CLS = {
   purple: 'bg-violet-600 text-white',
   green: 'bg-emerald-400 text-white',
 }
-const getColor = (key) => localStorage.getItem(`todo-color-${key}`) || ''
-const setColor = (key, c) => localStorage.setItem(`todo-color-${key}`, c)
 
 function Lists({ items, update, sel }) {
   const focus = (i) => setTimeout(() => document.querySelector(`[data-i="${i}"]`)?.focus(), 0)
@@ -124,15 +122,15 @@ function Lists({ items, update, sel }) {
                     remove(i)
                   }
                 }}
-                className={`px-2 py-1 text-sm outline-none ${periodClass(x.text)} ${x.done ? 'line-through opacity-60' : ''}`}
+                className={`px-2 py-1 text-sm outline-none ${CLS[x.color || ''] ?? CLS['']} ${x.done ? 'line-through opacity-60' : ''}`}
               />
                             <div className="flex shrink-0 gap-1 pt-2">
                 {COLORS.map((c) => (
                   <button
                     key={c || 'none'}
                     type="button"
-                    onClick={() => { setColor(`${sel}-${i}`, c); update(items) }}
-                    className={`h-5 w-5 rounded-full border ${CLS[c]} ${getColor(`${sel}-${i}`) === c ? 'ring-2 ring-offset-1' : ''}`}
+                    onClick={() => set(i, { color: c })}
+                    className={`h-5 w-5 rounded-full border ${CLS[c]} ${(x.color || '') === c ? 'ring-2 ring-offset-1 ring-brown' : ''}`}
                   />
                 ))}
               </div>

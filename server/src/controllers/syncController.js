@@ -2,6 +2,7 @@ const prisma = require('../utils/prisma');
 const { badRequest } = require('../utils/helpers');
 const { periodFromKey } = require('../utils/periods');
 const { checkValueType } = require('./journalController');
+const { attachAnswers } = require('../utils/relations');
 
 const TYPES = ['daily', 'weekly', 'monthly', 'yearly'];
 const INPUTS = ['short_text', 'long_text', 'date', 'select', 'mood'];
@@ -89,15 +90,16 @@ function sameContent(server, e) {
 
 async function applyOne(raw, retry = true) {
   const e = clean(raw);
-  const include = withAnswers;
+  const withAns = async (entry) => (entry ? (await attachAnswers([entry]))[0] : null);
 
-  const byUuid = await prisma.journalEntry.findUnique({ where: { uuid: e.uuid }, include });
+  const byUuid = await withAns(await prisma.journalEntry.findUnique({ where: { uuid: e.uuid } }));
 
   if (!byUuid) {
-    const byPeriod = await prisma.journalEntry.findUnique({
-      where: { type_periodKey: { type: e.type, periodKey: e.periodKey } },
-      include,
-    });
+    const byPeriod = await withAns(
+      await prisma.journalEntry.findUnique({
+        where: { type_periodKey: { type: e.type, periodKey: e.periodKey } },
+      })
+    );
     if (byPeriod) {
       return { uuid: e.uuid, result: 'conflict', reason: 'Periode ini sudah punya entri lain di server', server: shape(byPeriod) };
     }
@@ -111,11 +113,11 @@ async function applyOne(raw, retry = true) {
           periodEnd: e.period.periodEnd,
           status: e.status,
           templateName: e.templateName,
+          updatedAt: new Date(),
           answers: { create: e.answers },
         },
-        include,
       });
-      return { uuid: e.uuid, result: 'applied', server: shape(created) };
+      return { uuid: e.uuid, result: 'applied', server: shape(await withAns(created)) };
     } catch (err) {
       if (err.code === 'P2002' && retry) return applyOne(raw, false);
       throw err;
@@ -129,17 +131,22 @@ async function applyOne(raw, retry = true) {
   }
 
   const positions = new Set(byUuid.answers.map((a) => a.position));
-  if (e.answers.some((a) => !positions.has(a.position))) throw badRequest('Struktur pertanyaan tidak cocok dengan entri di server');
+  if (e.answers.some((a) => !positions.has(a.position))) {
+    throw badRequest('Struktur pertanyaan tidak cocok dengan entri di server');
+  }
 
   await prisma.$transaction([
     ...byUuid.answers.map((a) => {
       const next = e.answers.find((x) => x.position === a.position);
       return prisma.journalAnswer.update({ where: { id: a.id }, data: { value: next ? next.value : a.value } });
     }),
-    prisma.journalEntry.update({ where: { id: byUuid.id }, data: { status: e.status, revision: { increment: 1 } } }),
+    prisma.journalEntry.update({
+      where: { id: byUuid.id },
+      data: { status: e.status, revision: { increment: 1 }, updatedAt: new Date() },
+    }),
   ]);
 
-  const saved = await prisma.journalEntry.findUnique({ where: { id: byUuid.id }, include });
+  const saved = await withAns(await prisma.journalEntry.findUnique({ where: { id: byUuid.id } }));
   return { uuid: e.uuid, result: 'applied', server: shape(saved) };
 }
 
@@ -168,8 +175,12 @@ async function pull(req, res, next) {
   try {
     const since = req.query.since ? new Date(req.query.since) : new Date(0);
     if (isNaN(since.getTime())) throw badRequest('since tidak valid');
-    const data = await prisma.journalEntry.findUnique({ where: { id } });
-    const [withAns] = await attachAnswers([data]);
+    const rows0 = await prisma.journalEntry.findMany({
+      where: { updatedAt: { gte: since }, uuid: { not: null } },
+      orderBy: { updatedAt: 'asc' },
+      take: 501,
+    });
+    const rows = await attachAnswers(rows0);
     res.json({
       serverTime: new Date().toISOString(),
       hasMore: rows.length > 500,
