@@ -33,13 +33,6 @@ const SECTIONS = [
 ]
 const VALID_SECTIONS = new Set(SECTIONS.map(([key]) => key))
 const COLORS = ['', 'yellow', 'orange', 'purple', 'green']
-const CLS = {
-  '': 'bg-transparent',
-  yellow: 'bg-amber-400 text-white',
-  orange: 'bg-orange-500 text-white',
-  purple: 'bg-violet-600 text-white',
-  green: 'bg-emerald-400 text-white',
-}
 
 const blank = (section) => ({ section, text: '', done: false, color: '' })
 
@@ -72,12 +65,30 @@ function periodClass(text = '') {
 function Line({ value, className = '', ...rest }) {
   const ref = useRef(null)
 
-  useLayoutEffect(() => {
+  const fit = useCallback(() => {
     const el = ref.current
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
-  }, [value])
+  }, [])
+
+  useLayoutEffect(() => {
+    fit()
+  }, [value, fit])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let lastW = el.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== lastW) {
+        lastW = el.clientWidth
+        fit()
+      }
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [fit])
 
   return (
     <textarea
@@ -142,19 +153,6 @@ function Lists({ items, update }) {
     focus(Math.max(i - 1, 0))
   }
 
-  const move = (i, dir) => {
-    const sec = items[i].section
-    const idx = items.map((x, k) => (x.section === sec ? k : -1)).filter((k) => k >= 0)
-    const p = idx.indexOf(i)
-    const q = p + dir
-    if (q < 0 || q >= idx.length) return
-    const next = [...items]
-    ;[next[idx[p]], next[idx[q]]] = [next[idx[q]], next[idx[p]]]
-    update(next)
-  }
-
-  const moveTo = (i, newSec) => update(items.map((x, k) => (k === i ? { ...x, section: newSec } : x)))
-
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
       {SECTIONS.map(([sec, title]) => (
@@ -174,7 +172,7 @@ function Lists({ items, update }) {
                       set(i, { done: e.target.checked })
                       if (e.target.checked) chime()
                     }}
-                    className="mt-2 h-5 w-5 shrink-0 accent-brown"
+                    className="mt-2 h-4 w-4 shrink-0 accent-brown"
                   />
                   <Line
                     data-i={i}
@@ -191,27 +189,8 @@ function Lists({ items, update }) {
                         remove(i)
                       }
                     }}
-                    className={`${x.color ? (CLS[x.color] ?? CLS['']) : periodClass(x.text)} ${x.done ? 'line-through opacity-60' : ''}`}
+                    className={`${periodClass(x.text)} ${x.done ? 'line-through opacity-60' : ''}`}
                   />
-                  <div className="flex shrink-0 items-center gap-1 pt-2">
-                    {COLORS.map((c) => (
-                      <button
-                        key={c || 'none'}
-                        type="button"
-                        onClick={() => set(i, { color: c })}
-                        className={`h-4 w-4 rounded-full border ${CLS[c]} ${(x.color || '') === c ? 'ring-2 ring-offset-1 ring-brown' : ''}`}
-                      />
-                    ))}
-                    <button type="button" onClick={() => move(i, -1)} className="px-1 text-xs">↑</button>
-                    <button type="button" onClick={() => move(i, 1)} className="px-1 text-xs">↓</button>
-                    <select
-                      value={x.section}
-                      onChange={(e) => moveTo(i, e.target.value)}
-                      className="rounded border text-xs"
-                    >
-                      {SECTIONS.map(([s, t]) => <option key={s} value={s}>{t}</option>)}
-                    </select>
-                  </div>
                 </li>
               )
             )}
