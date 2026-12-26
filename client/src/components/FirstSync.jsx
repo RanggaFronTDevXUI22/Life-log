@@ -6,15 +6,12 @@ function FirstSync({ children }) {
   const [ready, setReady] = useState(false)
   const [msg, setMsg] = useState('')
 
-  async function run() {
+    async function run() {
     setMsg('')
     if (await getMeta('lastSync')) return setReady(true)
-    await syncNow()
-    if (await getMeta('lastSync')) setReady(true)
-    else {
-      const s = getSyncState()
-      setMsg(`Belum bisa mengunduh data pertama kali (${s.phase}${s.message ? `: ${s.message}` : ''}). Pastikan tersambung ke laptop (Tailscale aktif), lalu coba lagi.`)
-    }
+    await syncNow().catch(() => {})
+    setReady(true)
+  
   }
   useEffect(() => { run() }, [])
 
