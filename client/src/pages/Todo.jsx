@@ -9,7 +9,12 @@ const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return
 const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}` }
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
-const SECTIONS = [['important', 'Penting'], ['later', 'Tidak Mendesak']]
+const SECTIONS = [
+  ['important', 'Penting'],
+  ['later', 'Tidak Mendesak'],
+  ['personal', 'Personal'],
+  ['recharge', 'Recharge'],
+]
 const blank = (section) => ({ section, text: '', done: false })
 const normalize = (list) => {
   const out = [...list]
@@ -91,14 +96,28 @@ function Lists({ items, update, sel }) {
     focus(Math.max(i - 1, 0))
   }
 
-  return SECTIONS.map(([sec, title]) => (
-    <div key={sec} className="card">
-      <h3 className="mb-2 font-semibold">{title}</h3>
-      <ul className="space-y-1">
-        {items.map((x, i) =>
-          x.section !== sec ? null : (
-            <li key={i} className={`flex items-start gap-2 ${x.done ? 'pop' : ''}`}>
-              <input
+    const move = (i, dir) => {
+    const sec = items[i].section
+    const idx = items.map((x, k) => (x.section === sec ? k : -1)).filter((k) => k >= 0)
+    const p = idx.indexOf(i)
+    const q = p + dir
+    if (q < 0 || q >= idx.length) return
+    const next = [...items]
+    ;[next[idx[p]], next[idx[q]]] = [next[idx[q]], next[idx[p]]]
+    update(next)
+  }
+  const moveTo = (i, newSec) => update(items.map((x, k) => (k === i ? { ...x, section: newSec } : x)))
+
+    return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {SECTIONS.map(([sec, title]) => (
+        <div key={sec} className="card">
+          <h3 className="mb-2 font-semibold">{title}</h3>
+          <ul className="space-y-1">
+            {items.map((x, i) =>
+              x.section !== sec ? null : (
+                <li key={i} className={`flex items-start gap-2 ${x.done ? 'pop' : ''}`}>
+                 <input
                 type="checkbox"
                 checked={x.done}
                 onChange={(e) => {
@@ -133,14 +152,25 @@ function Lists({ items, update, sel }) {
                     className={`h-5 w-5 rounded-full border ${CLS[c]} ${(x.color || '') === c ? 'ring-2 ring-offset-1 ring-brown' : ''}`}
                   />
                 ))}
-              </div>
-            </li>
-          )
-        )}
-      </ul>
-      <button onClick={() => addEnd(sec)} className="mt-2 text-xs text-gray-600 underline">+ Tambah</button>
+                <button type="button" onClick={() => move(i, -1)} className="px-1 text-xs">↑</button>
+                <button type="button" onClick={() => move(i, 1)} className="px-1 text-xs">↓</button>
+                <select
+                  value={x.section}
+                  onChange={(e) => moveTo(i, e.target.value)}
+                  className="rounded border text-xs"
+                >
+                  {SECTIONS.map(([s, t]) => <option key={s} value={s}>{t}</option>)}
+                </select>
+                </div>
+                </li>
+              )
+            )}
+          </ul>
+          <button onClick={() => addEnd(sec)} className="mt-2 text-xs text-gray-600 underline">+ Tambah</button>
+        </div>
+      ))}
     </div>
-  ))
+  )
 }
 
 function Todo() {

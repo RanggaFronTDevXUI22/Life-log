@@ -42,17 +42,21 @@ async function putDay(req, res, next) {
   try {
     const date = req.params.date;
     periodFor('daily', date);
+    const SECTIONS = ['important', 'later', 'personal', 'recharge'];
+    const COLORS = ['', 'yellow', 'orange', 'purple', 'green'];
     const list = req.body?.items;
     if (!Array.isArray(list) || list.length > 100) throw badRequest('items harus berupa daftar (maksimal 100)');
-       const data = list.map((it, i) => {
-      if (!SECTIONS.includes(it?.section)) throw badRequest('Bagian harus important atau later');
-      if (typeof it.text !== 'string' || it.text.length > 500) throw badRequest('Teks harus berupa teks (maksimal 500 karakter)');
+
+    const data = list.map((it, i) => {
+      if (!SECTIONS.includes(it?.section)) throw badRequest('Kategori tidak valid');
+      if (typeof it.text !== 'string' || it.text.length > 500) throw badRequest('Teks maksimal 500 karakter');
       return {
-      date, section: it.section, text: it.text, done: it.done === true,
-      position: i, updatedAt: new Date(),
-      color: ['', 'yellow', 'orange', 'purple', 'green'].includes(it.color) ? it.color : '',
+        date, section: it.section, text: it.text, done: it.done === true,
+        position: i, updatedAt: new Date(),
+        color: COLORS.includes(it.color) ? it.color : '',
       };
     });
+
     await prisma.$transaction([
       prisma.todoItem.deleteMany({ where: { date } }),
       prisma.todoItem.createMany({ data }),
