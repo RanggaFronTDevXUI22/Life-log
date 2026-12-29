@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../api/client'
 import { WEEKDAYS, getDay, setDone, getPlan, addPlan, editPlan, removePlan } from '../lib/study'
-import { DayStrip, MonthCalendar, ymd, parse } from '../components/DayPicker'
+import { DayStrip, MonthCalendar } from '../components/DayPicker'
+import { parse, ymd } from '../lib/dateUtils'
 import TodoTabs from '../components/TodoTabs'
 
 function Subject({ x, onToggle }) {
@@ -31,26 +32,32 @@ function Subject({ x, onToggle }) {
 }
 
 function Day({ date, version, onEmpty }) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const reqKey = `${date}:${version}`
+  const [state, setState] = useState({ key: null, data: null, error: '' })
 
   useEffect(() => {
     let off = false
-    setData(null)
-    setError('')
-    getDay(date).then((d) => !off && setData(d)).catch((e) => !off && setError(getErrorMessage(e)))
+    getDay(date)
+      .then((d) => !off && setState({ key: reqKey, data: d, error: '' }))
+      .catch((e) => !off && setState({ key: reqKey, data: null, error: getErrorMessage(e) }))
     return () => { off = true }
-  }, [date, version])
+  }, [date, reqKey])
+
+  const data = state.key === reqKey ? state.data : null
+  const error = state.key === reqKey ? state.error : ''
 
   async function toggle(x) {
     const done = !x.done
-    const mark = (v) => setData((d) => ({ ...d, items: d.items.map((i) => (i.id === x.id ? { ...i, done: v } : i)) }))
+    const mark = (v) => setState((s) => ({
+      ...s,
+      data: s.data ? { ...s.data, items: s.data.items.map((i) => (i.id === x.id ? { ...i, done: v } : i)) } : s.data,
+    }))
     mark(done)
     try {
       await setDone(date, x.id, done)
     } catch (e) {
       mark(!done)
-      setError(getErrorMessage(e))
+      setState((s) => ({ ...s, error: getErrorMessage(e) }))
     }
   }
 

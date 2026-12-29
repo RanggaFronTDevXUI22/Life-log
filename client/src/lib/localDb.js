@@ -1,5 +1,5 @@
 import { openDB } from 'idb'
-import { periodFromKey, todayStr } from './periods'
+import { periodFromKey } from './periods'
 
 const fail = (msg) => { throw new Error(msg) }
 const now = () => new Date().toISOString()

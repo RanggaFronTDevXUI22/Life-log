@@ -1,0 +1,30 @@
+{
+  "name": "lifelog",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RanggaFronTDevXUI22/Life-log.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/RanggaFronTDevXUI22/Life-log/issues"
+  },
+  "homepage": "https://github.com/RanggaFronTDevXUI22/Life-log#readme",
+  "devDependencies": {
+    "@eslint-react/eslint-plugin": "^5.30.10",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
+  }
+}

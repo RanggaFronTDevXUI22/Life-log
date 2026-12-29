@@ -1,10 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { BULAN, pad, parse, shift } from '../lib/dateUtils'
 
-export const pad = (n) => String(n).padStart(2, '0')
-export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-export const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
-export const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d) }
-export const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
 // HP: hanya kemarin, hari terpilih, besok
@@ -34,8 +30,12 @@ export function DayStrip({ sel, today, onPick }) {
 
 // Laptop: kalender bulan penuh
 export function MonthCalendar({ sel, today, onPick }) {
-  const [view, setView] = useState(sel.slice(0, 7))
-  useEffect(() => setView(sel.slice(0, 7)), [sel])
+  const [prevSel, setPrevSel] = useState(sel)
+  const [view, setView] = useState(() => sel.slice(0, 7))
+  if (prevSel !== sel) {
+    setPrevSel(sel)
+    setView(sel.slice(0, 7))
+  }
   const [vy, vm] = view.split('-').map(Number)
   const first = (new Date(vy, vm - 1, 1).getDay() + 6) % 7
   const dim = new Date(vy, vm, 0).getDate()

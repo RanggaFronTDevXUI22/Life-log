@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 
@@ -43,19 +43,26 @@ function snippetOf(e) {
 const linkOf = (e) => (e.type === 'daily' ? `/?date=${e.periodStart}` : `/reflections?type=${e.type}&date=${e.periodStart}`)
 
 function Dashboard() {
-  const now = new Date()
-  const today = ymd(now)
-  const strip = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i))
-    return { date: ymd(d), day: d.getDate(), wd: d.toLocaleDateString('id-ID', { weekday: 'short' }) }
-  })
-  const months = [...new Set(strip.map((d) => d.date.slice(0, 7)))]
-  const dateLabel = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const { today, strip, months, dateLabel } = useMemo(() => {
+    const now = new Date()
+    const t = ymd(now)
+    const s = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i))
+      return { date: ymd(d), day: d.getDate(), wd: d.toLocaleDateString('id-ID', { weekday: 'short' }) }
+    })
+    return {
+      today: t,
+      strip: s,
+      months: [...new Set(s.map((d) => d.date.slice(0, 7)))],
+      dateLabel: now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    }
+  }, [])
 
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    let cancelled = false
     Promise.all([
       api.get('/stats/overview'),
       api.get('/journals', { params: { limit: 3 } }),
@@ -63,14 +70,16 @@ function Dashboard() {
       ...months.map((m) => api.get(`/stats/calendar/${m}`)),
     ])
       .then(([o, j, rw, rm, ry, ...cals]) => {
+        if (cancelled) return
         const marks = {}
         cals.forEach((c) => c.data.days.forEach((d) => { if (d.status) marks[d.date] = d }))
         const thisMonth = cals.find((c) => c.data.month === today.slice(0, 7))
         const refl = [...rw.data, ...rm.data, ...ry.data].filter(filled).sort((a, b) => b.periodStart.localeCompare(a.periodStart))
         setData({ o: o.data, recent: j.data.filter(filled), refl: refl[0], marks, monthDays: thisMonth ? thisMonth.data.writtenDays : 0 })
       })
-      .catch((err) => setError(getErrorMessage(err)))
-  }, [])
+      .catch((err) => { if (!cancelled) setError(getErrorMessage(err)) })
+    return () => { cancelled = true }
+  }, [months, today])
 
   if (error) return <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>
   if (!data) return <p className="text-gray-500">Memuat...</p>

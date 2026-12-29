@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import api from '../api/client'
 import JournalEditor from '../components/JournalEditor'
 import { periodFor } from '../lib/periods'
-import { listEntries } from '../lib/localDb'
 
 const TYPES = { weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan' }
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -93,7 +92,7 @@ function Reflections() {
   const q = params.get('date') || ''
   const date = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= today ? q : today
 
-  let period = null
+  let period
   try {
     period = periodFor(type, date)
   } catch {

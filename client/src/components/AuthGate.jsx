@@ -25,29 +25,34 @@ function AuthGate({ children }) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  async function check() {
-    try {
-      const res = await api.get('/auth/status', { timeout: 5000, noAuthRedirect: true })
-      setConfigured(res.data.configured)
-      if (res.data.authenticated) localStorage.setItem('lifelog_seen', '1')
-      setState(res.data.authenticated ? 'ok' : 'login')
-    } catch (err) {
-      if (!err.response && localStorage.getItem('lifelog_seen')) {
-        setState('ok')
-      } else {
-        setError(getErrorMessage(err))
-        setState('error')
-      }
-    }
-  }
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    check()
+    let cancelled = false
+    api.get('/auth/status', { timeout: 5000, noAuthRedirect: true })
+      .then((res) => {
+        if (cancelled) return
+        setConfigured(res.data.configured)
+        if (res.data.authenticated) localStorage.setItem('lifelog_seen', '1')
+        setState(res.data.authenticated ? 'ok' : 'login')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        if (!err.response && localStorage.getItem('lifelog_seen')) {
+          setState('ok')
+        } else {
+          setError(getErrorMessage(err))
+          setState('error')
+        }
+      })
+
     const onExpired = () => setState('login')
     window.addEventListener('auth-expired', onExpired)
-    return () => window.removeEventListener('auth-expired', onExpired)
-  }, [])
+    return () => {
+      cancelled = true
+      window.removeEventListener('auth-expired', onExpired)
+    }
+  }, [attempt])
 
   async function submit(e) {
     e.preventDefault()
@@ -79,7 +84,7 @@ function AuthGate({ children }) {
     return (
       <Shell>
         <p className="mb-3 text-red-600">{error}</p>
-        <button onClick={check} className="btn-secondary">Coba lagi</button>
+        <button onClick={() => { setState('loading'); setAttempt((n) => n + 1) }} className="btn-secondary">Coba lagi</button>
       </Shell>
     )
   }

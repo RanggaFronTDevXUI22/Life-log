@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
 import { getMeta } from '../lib/localDb'
-import { syncNow, getSyncState } from '../lib/sync'
+import { syncNow } from '../lib/sync'
 
 function FirstSync({ children }) {
   const [ready, setReady] = useState(false)
-  const [msg, setMsg] = useState('')
 
+  useEffect(() => {
+    let cancelled = false
     async function run() {
-    setMsg('')
-    if (await getMeta('lastSync')) return setReady(true)
-    await syncNow().catch(() => {})
-    setReady(true)
-  
-  }
-  useEffect(() => { run() }, [])
+      if (await getMeta('lastSync')) {
+        if (!cancelled) setReady(true)
+        return
+      }
+      await syncNow().catch(() => {})
+      if (!cancelled) setReady(true)
+    }
+    run()
+    return () => { cancelled = true }
+  }, [])
 
   if (ready) return children
   return (
@@ -24,8 +28,7 @@ function FirstSync({ children }) {
           LIFELOG
         </h1>
         <div className="h-0.5 bg-gradient-to-r from-transparent via-[#ff0055] to-transparent w-full my-2"></div>
-        <p className="text-xs  text-brown">{msg || 'INITIALIZING NEURAL DATA SYNC...'}</p>
-        {msg && <button onClick={run} className="btn-primary w-full">COBA LAGI</button>}
+        <p className="text-xs  text-brown">INITIALIZING NEURAL DATA SYNC...</p>
       </div>
     </div>
   )

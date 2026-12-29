@@ -212,10 +212,12 @@ function Todo() {
   const [today, setToday] = useState(() => ymd(new Date()))
   const [sel, setSel] = useState(today)
   const [view, setView] = useState(() => today.slice(0, 7))
-  const [items, setItems] = useState(null)
+  const [dayState, setDayState] = useState({ sel: null, items: null })
   const [marks, setMarks] = useState({})
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
+
+  const items = dayState.sel === sel ? dayState.items : null
 
   const queue = useRef(new Map())
   const busy = useRef(false)
@@ -298,22 +300,30 @@ function Todo() {
 
   useEffect(() => {
     let off = false
-    setItems(null)
-    setError('')
-
     const queued = queue.current.get(sel)
     if (queued) {
-      setItems(normalize(queued))
-      return
+      Promise.resolve().then(() => {
+        if (!off) {
+          setError('')
+          setDayState({ sel, items: normalize(queued) })
+        }
+      })
+      return () => { off = true }
     }
 
     api
       .get(`/todos/day/${sel}`)
       .then((r) => {
-        if (!off) setItems(normalize(r.data.items))
+        if (!off) {
+          setError('')
+          setDayState({ sel, items: normalize(r.data.items) })
+        }
       })
       .catch((e) => {
-        if (!off) setError(getErrorMessage(e))
+        if (!off) {
+          setError(getErrorMessage(e))
+          setDayState({ sel, items: null })
+        }
       })
 
     return () => {
@@ -332,7 +342,7 @@ function Todo() {
   }, [sel, view, loadMarks])
 
   const update = (next) => {
-    setItems(next)
+    setDayState({ sel, items: next })
     queue.current.set(sel, next)
     setStatus('Menyimpan...')
     clearTimeout(timer.current)

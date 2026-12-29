@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 
@@ -39,12 +39,12 @@ function History() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  async function fetchPage(offset) {
+  const fetchPage = useCallback(async (offset) => {
     const params = { limit: PAGE + 1, offset }
     Object.entries(filter).forEach(([k, v]) => { if (v) params[k] = v })
     const res = await api.get('/journals', { params })
     return { list: res.data.slice(0, PAGE), hasMore: res.data.length > PAGE }
-  }
+  }, [filter])
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -61,7 +61,7 @@ function History() {
       }
     }, 300)
     return () => clearTimeout(t)
-  }, [filter])
+  }, [fetchPage])
 
   async function loadMore() {
     try {

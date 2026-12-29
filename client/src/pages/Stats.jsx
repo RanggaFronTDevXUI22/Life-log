@@ -32,7 +32,7 @@ function Stats() {
   if (error) return <p className="rounded bg-red-50 p-3 text-red-600">{error}</p>
   if (!overview) return <p className="text-gray-500">Memuat...</p>
 
-  const { totals, streak, last30, mood } = overview
+  const { totals, last30, mood } = overview
   const maxMood = Math.max(1, ...Object.values(mood.distribution))
 
   return (

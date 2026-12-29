@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useToast } from './ToastProvider'
+import { useToast } from './toastContext'
 import { periodFor } from '../lib/periods'
 import { activeTemplate, getEntry, saveEntry } from '../lib/localDb'
 

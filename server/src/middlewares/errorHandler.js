@@ -2,7 +2,7 @@ function notFound(req, res) {
   res.status(404).json({ error: 'Endpoint tidak ditemukan' });
 }
 
-function errorHandler(err, req, res, next) {
+function errorHandler(err, req, res, _next) {
   console.error(err);
 
   if (err.type === 'entity.parse.failed') {

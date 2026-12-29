@@ -7,7 +7,6 @@ const { attachAnswers } = require('../utils/relations');
 const TYPES = ['daily', 'weekly', 'monthly', 'yearly'];
 const INPUTS = ['short_text', 'long_text', 'date', 'select', 'mood'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const withAnswers = { answers: { orderBy: { position: 'asc' } } };
 
 function shape(e) {
   return {

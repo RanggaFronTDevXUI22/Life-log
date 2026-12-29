@@ -218,15 +218,27 @@ function Templates() {
 
   async function load() {
     try {
+      const res = await api.get('/templates')
       setError('')
-      setTemplates((await api.get('/templates')).data)
+      setTemplates(res.data)
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    let off = false
+    api.get('/templates')
+      .then((res) => {
+        if (off) return
+        setError('')
+        setTemplates(res.data)
+      })
+      .catch((err) => !off && setError(getErrorMessage(err)))
+      .finally(() => !off && setLoading(false))
+    return () => { off = true }
+  }, [])
 
   async function run(fn) {
     try {

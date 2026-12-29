@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
-import { useToast } from '../components/ToastProvider'
+import { useToast } from '../components/toastContext'
 
 const size = (b) => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`)
 
@@ -12,10 +12,10 @@ function Backup() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
-      setError('')
       const res = await api.get('/backups')
+      setError('')
       setFiles(res.data.files)
       setDir(res.data.dir)
     } catch (err) {
@@ -23,8 +23,20 @@ function Backup() {
     } finally {
       setLoading(false)
     }
-  }
-  useEffect(() => { load() }, [])
+  }, [])
+  useEffect(() => {
+    let off = false
+    api.get('/backups')
+      .then((res) => {
+        if (off) return
+        setError('')
+        setFiles(res.data.files)
+        setDir(res.data.dir)
+      })
+      .catch((err) => !off && setError(getErrorMessage(err)))
+      .finally(() => !off && setLoading(false))
+    return () => { off = true }
+  }, [])
 
   async function create() {
     setBusy(true)

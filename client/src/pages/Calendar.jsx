@@ -24,11 +24,19 @@ function Calendar() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    setError('')
+    let cancelled = false
     api
       .get(`/stats/calendar/${month}`)
-      .then((res) => setData(res.data))
-      .catch((err) => setError(getErrorMessage(err)))
+      .then((res) => {
+        if (!cancelled) {
+          setError('')
+          setData(res.data)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err))
+      })
+    return () => { cancelled = true }
   }, [month])
 
   const isCurrent = month === thisMonth()

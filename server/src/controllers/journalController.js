@@ -1,10 +1,18 @@
 const prisma = require('../utils/prisma');
 const { badRequest, parseId } = require('../utils/helpers');
-const { periodFor, periodFromKey, todayStr } = require('../utils/periods');
+const { periodFor, periodFromKey } = require('../utils/periods');
 const { attachAnswers } = require('../utils/relations');
 
 const TYPES = ['daily', 'weekly', 'monthly', 'yearly'];
-const withAnswers = { answers: { orderBy: { position: 'asc' } } };
+
+async function findEntry(type, periodKey) {
+  const entry = await prisma.journalEntry.findUnique({
+    where: { type_periodKey: { type, periodKey } },
+  });
+  if (!entry) return null;
+  const [withAns] = await attachAnswers([entry]);
+  return withAns;
+}
 
 function checkType(type) {
   if (!TYPES.includes(type)) throw badRequest('Jenis harus daily, weekly, monthly, atau yearly');
@@ -220,9 +228,9 @@ async function save(req, res, next) {
       }
     }
 
-   const data = await prisma.journalEntry.findUnique({
-  where: { type_periodKey: { type, periodKey } },
-});
+    const data = await prisma.journalEntry.findUnique({
+      where: { id },
+    });
     const [withAns] = await attachAnswers([data]);
     res.status(created ? 201 : 200).json(shapeEntry(withAns));
   } catch (err) {

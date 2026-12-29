@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
-import { DayStrip, MonthCalendar, ymd, parse } from '../components/DayPicker'
+import { DayStrip, MonthCalendar } from '../components/DayPicker'
+import { parse, ymd } from '../lib/dateUtils'
 import TodoTabs from '../components/TodoTabs'
 import AutoText from '../components/AutoText'
 import Markdown from '../components/Markdown'
@@ -88,9 +89,8 @@ function NoteCard({ n, autoFocus, onDelete }) {
 function Notes() {
   const [today, setToday] = useState(ymd(new Date()))
   const [sel, setSel] = useState(today)
-  const [notes, setNotes] = useState(null)
+  const [dayState, setDayState] = useState({ sel: null, list: null, error: '' })
   const [focusId, setFocusId] = useState(null)
-  const [error, setError] = useState('')
   const todayRef = useRef(today)
 
   useEffect(() => {
@@ -108,21 +108,22 @@ function Notes() {
 
   useEffect(() => {
     let off = false
-    setNotes(null)
-    setError('')
     api.get(`/notes/day/${sel}`)
-      .then((r) => !off && setNotes(r.data.notes))
-      .catch((e) => !off && setError(getErrorMessage(e)))
+      .then((r) => !off && setDayState({ sel, list: r.data.notes, error: '' }))
+      .catch((e) => !off && setDayState({ sel, list: null, error: getErrorMessage(e) }))
     return () => { off = true }
   }, [sel])
+
+  const notes = dayState.sel === sel ? dayState.list : null
+  const error = dayState.sel === sel ? dayState.error : ''
 
   async function add() {
     try {
       const r = await api.post(`/notes/day/${sel}`)
       setFocusId(r.data.id)
-      setNotes((l) => [...(l || []), r.data])
+      setDayState((s) => ({ sel, list: [...(s.sel === sel && s.list ? s.list : []), r.data], error: '' }))
     } catch (e) {
-      setError(getErrorMessage(e))
+      setDayState((s) => ({ ...s, sel, error: getErrorMessage(e) }))
     }
   }
 
@@ -130,9 +131,9 @@ function Notes() {
     if ((cur.title || cur.body) && !window.confirm('Hapus catatan ini?')) return
     try {
       await api.delete(`/notes/${n.id}`)
-      setNotes((l) => l.filter((x) => x.id !== n.id))
+      setDayState((s) => ({ sel, list: (s.list || []).filter((x) => x.id !== n.id), error: '' }))
     } catch (e) {
-      setError(getErrorMessage(e))
+      setDayState((s) => ({ ...s, sel, error: getErrorMessage(e) }))
     }
   }
 

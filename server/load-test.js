@@ -29,7 +29,9 @@ async function main() {
         },
       })
       n++
-    } catch {}
+    } catch {
+      // Abaikan entri duplikat saat load-test
+    }
   }
   console.log('Dibuat:', n)
 }
