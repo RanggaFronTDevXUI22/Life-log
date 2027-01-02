@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const prisma = require('../utils/prisma');
 const { badRequest } = require('../utils/helpers');
 const { periodFromKey } = require('../utils/periods');
@@ -88,6 +89,15 @@ function sameContent(server, e) {
 }
 
 async function applyOne(raw, retry = true) {
+  if (raw?.deleted === true) {
+    if (!UUID_RE.test(raw?.uuid)) throw badRequest('uuid tidak valid');
+    const existing = await prisma.journalEntry.findUnique({ where: { uuid: raw.uuid } });
+    if (existing) {
+      await prisma.journalEntry.delete({ where: { id: existing.id } });
+    }
+    return { uuid: raw.uuid, result: 'deleted' };
+  }
+
   const e = clean(raw);
   const withAns = async (entry) => (entry ? (await attachAnswers([entry]))[0] : null);
 
@@ -103,18 +113,23 @@ async function applyOne(raw, retry = true) {
       return { uuid: e.uuid, result: 'conflict', reason: 'Periode ini sudah punya entri lain di server', server: shape(byPeriod) };
     }
     try {
-      const created = await prisma.journalEntry.create({
-        data: {
-          uuid: e.uuid,
-          type: e.type,
-          periodKey: e.periodKey,
-          periodStart: e.period.periodStart,
-          periodEnd: e.period.periodEnd,
-          status: e.status,
-          templateName: e.templateName,
-          updatedAt: new Date(),
-          answers: { create: e.answers },
-        },
+      const created = await prisma.$transaction(async (tx) => {
+        const row = await tx.journalEntry.create({
+          data: {
+            uuid: e.uuid,
+            type: e.type,
+            periodKey: e.periodKey,
+            periodStart: e.period.periodStart,
+            periodEnd: e.period.periodEnd,
+            status: e.status,
+            templateName: e.templateName,
+            updatedAt: new Date(),
+          },
+        });
+        await tx.journalAnswer.createMany({
+          data: e.answers.map((a) => ({ ...a, entryId: row.id })),
+        });
+        return row;
       });
       return { uuid: e.uuid, result: 'applied', server: shape(await withAns(created)) };
     } catch (err) {
@@ -174,16 +189,40 @@ async function pull(req, res, next) {
   try {
     const since = req.query.since ? new Date(req.query.since) : new Date(0);
     if (isNaN(since.getTime())) throw badRequest('since tidak valid');
-    const rows0 = await prisma.journalEntry.findMany({
-      where: { updatedAt: { gte: since }, uuid: { not: null } },
-      orderBy: { updatedAt: 'asc' },
-      take: 501,
+
+    // Pastikan entri lama tanpa uuid tetap ikut tersinkron
+    const missingUuid = await prisma.journalEntry.findMany({
+      where: { uuid: null },
+      select: { id: true },
     });
+    if (missingUuid.length) {
+      await prisma.$transaction(
+        missingUuid.map((row) =>
+          prisma.journalEntry.update({
+            where: { id: row.id },
+            data: { uuid: crypto.randomUUID() },
+          })
+        )
+      );
+    }
+
+    const [rows0, liveRows] = await Promise.all([
+      prisma.journalEntry.findMany({
+        where: { updatedAt: { gte: since }, uuid: { not: null } },
+        orderBy: { updatedAt: 'asc' },
+        take: 501,
+      }),
+      prisma.journalEntry.findMany({
+        where: { uuid: { not: null } },
+        select: { uuid: true },
+      }),
+    ]);
     const rows = await attachAnswers(rows0);
     res.json({
       serverTime: new Date().toISOString(),
       hasMore: rows.length > 500,
       entries: rows.slice(0, 500).map(shape),
+      presentUuids: liveRows.map((r) => r.uuid),
     });
   } catch (err) {
     next(err);

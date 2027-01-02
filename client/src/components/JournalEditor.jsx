@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from './toastContext'
 import { periodFor } from '../lib/periods'
 import { activeTemplate, getEntry, saveEntry } from '../lib/localDb'
+import { syncNow } from '../lib/sync'
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 
@@ -145,7 +146,9 @@ function JournalEditor({ type, date }) {
     () => () => {
       clearTimeout(timer.current)
       if (dirty.current && periodRef.current) {
-        saveEntry({ type, periodKey: periodRef.current.periodKey, status: 'draft', values: latest.current }).catch(() => {})
+        saveEntry({ type, periodKey: periodRef.current.periodKey, status: 'draft', values: latest.current })
+          .then(() => syncNow())
+          .catch(() => {})
       }
     },
     [type, date]
@@ -188,7 +191,14 @@ function JournalEditor({ type, date }) {
       }
     }
     load()
-    return () => { cancelled = true }
+    const onRemote = () => {
+      if (!dirty.current) load()
+    }
+    window.addEventListener('lifelog-remote-sync', onRemote)
+    return () => {
+      cancelled = true
+      window.removeEventListener('lifelog-remote-sync', onRemote)
+    }
   }, [type, date])
 
   async function autosave() {
@@ -216,6 +226,9 @@ function JournalEditor({ type, date }) {
       setSyncStatus(e.syncStatus)
       setSaveState('saved')
       toast('Draft tersimpan')
+      await syncNow()
+      const fresh = await getEntry(type, periodRef.current.periodKey)
+      if (fresh) setSyncStatus(fresh.syncStatus)
     } catch (err) {
       dirty.current = true
       setSaveState('error')
@@ -243,6 +256,9 @@ function JournalEditor({ type, date }) {
       setSyncStatus(e.syncStatus)
       setSaveState('saved')
       toast('Jurnal tersimpan')
+      await syncNow()
+      const fresh = await getEntry(type, periodRef.current.periodKey)
+      if (fresh) setSyncStatus(fresh.syncStatus)
     } catch (err) {
       toast(err.message, 'error')
       autosave() // ketikan tetap diselamatkan sebagai draft

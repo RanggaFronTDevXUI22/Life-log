@@ -118,3 +118,44 @@ model LearnNote {
 
   @@index([date])
 }
+
+model AppSetting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+model RoutineTemplate {
+  id          Int               @id @default(autoincrement())
+  kind        String            // base | special
+  name        String
+  description String            @default("")
+  weekday     Int?              // 1..7 (opsional, untuk hari khusus)
+  dayType     String            @default("all") // all | school_intern | holiday | weekend | custom
+  isActive    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  activities  RoutineActivity[]
+
+  @@index([kind])
+}
+
+model RoutineActivity {
+  id              Int             @id @default(autoincrement())
+  templateId      Int
+  template        RoutineTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  timeBlock       String          @default("morning") // morning | afternoon | evening | night
+  title           String
+  description     String          @default("")
+  category        String          @default("personal") // personal | recharge | important | later | general | health | work | study
+  scheduleType    String          @default("flexible") // fixed | flexible
+  startTime       String?         // HH:MM
+  endTime         String?         // HH:MM
+  durationMinutes Int?
+  isEnabled       Boolean         @default(true)
+  position        Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([templateId, position])
+}

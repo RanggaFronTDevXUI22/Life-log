@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
+import { syncPending } from '../lib/sync'
 
 const TYPES = { '': 'Semua', daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan' }
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -40,6 +41,7 @@ function History() {
   const [error, setError] = useState('')
 
   const fetchPage = useCallback(async (offset) => {
+    if (offset === 0) await syncPending().catch(() => {})
     const params = { limit: PAGE + 1, offset }
     Object.entries(filter).forEach(([k, v]) => { if (v) params[k] = v })
     const res = await api.get('/journals', { params })

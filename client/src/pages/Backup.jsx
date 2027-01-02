@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { useToast } from '../components/toastContext'
+import { setMeta } from '../lib/localDb'
+import { syncNow } from '../lib/sync'
 
 const size = (b) => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`)
 
@@ -56,6 +58,8 @@ function Backup() {
     setBusy(true)
     try {
       const res = await api.post('/backups/restore', { name: f.name })
+      await setMeta('lastPull', '1970-01-01T00:00:00.000Z')
+      await syncNow()
       toast(res.data.warning || 'Restore berhasil', res.data.warning ? 'error' : 'success')
       await load()
     } catch (err) {

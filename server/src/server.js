@@ -15,6 +15,8 @@ const syncRoutes = require('./routes/syncRoutes');
 const todoRoutes = require('./routes/todoRoutes');
 const studyRoutes = require('./routes/studyRoutes');
 const notesRoutes = require('./routes/notesRoutes');
+const routineRoutes = require('./routes/routineRoutes');
+const settingsRoutes = require('./routes/settingsRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -36,6 +38,10 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/backups', backupRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/todos', todoRoutes);
+app.use('/api/study', studyRoutes);
+app.use('/api/notes', notesRoutes);
+app.use('/api/routine', routineRoutes);
+app.use('/api/settings', settingsRoutes);
 app.get('/api/periods/:type/:date', (req, res, next) => {
   try {
     if (!['daily', 'weekly', 'monthly', 'yearly'].includes(req.params.type)) {
@@ -53,8 +59,6 @@ app.get(/^\/(?!api).*/, (req, res) => {
   res.sendFile(path.join(clientDist, 'index.html'));
 });
 
-app.use('/api/study', studyRoutes);
-app.use('/api/notes', notesRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

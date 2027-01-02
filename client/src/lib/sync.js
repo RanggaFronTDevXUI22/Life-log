@@ -25,18 +25,22 @@ async function refreshCounts() {
   })
 }
 
-const toPayload = (e) => ({
-  uuid: e.uuid,
-  type: e.type,
-  periodKey: e.periodKey,
-  status: e.status,
-  templateName: e.templateName,
-  baseRevision: e.baseRevision ?? 0,
-  answers: e.answers.map((a) => ({
-    position: a.position, label: a.label, inputType: a.inputType,
-    required: a.required, options: a.options || null, value: a.value,
-  })),
-})
+const toPayload = (e) => (
+  e.deleted
+    ? { uuid: e.uuid, deleted: true }
+    : {
+        uuid: e.uuid,
+        type: e.type,
+        periodKey: e.periodKey,
+        status: e.status,
+        templateName: e.templateName,
+        baseRevision: e.baseRevision ?? 0,
+        answers: e.answers.map((a) => ({
+          position: a.position, label: a.label, inputType: a.inputType,
+          required: a.required, options: a.options || null, value: a.value,
+        })),
+      }
+)
 
 // Memperbarui satu entri lokal berdasarkan hasil dari server, tanpa menimpa ketikan baru
 async function applyResult(sent, r) {
@@ -45,7 +49,9 @@ async function applyResult(sent, r) {
   const cur = await tx.store.get(r.uuid)
   if (cur) {
     const unchanged = cur.updatedAt === sent.updatedAt
-    if (r.result === 'applied') {
+    if (r.result === 'deleted') {
+      if (unchanged && cur.deleted) await tx.store.delete(r.uuid)
+    } else if (r.result === 'applied') {
       await tx.store.put(
         unchanged
           ? { ...cur, baseRevision: r.server.revision, syncStatus: 'synced', serverVersion: null, syncMessage: '' }
@@ -62,7 +68,7 @@ async function applyResult(sent, r) {
 
 async function pushAll() {
   const all = await (await db()).getAll('entries')
-  const todo = all.filter((e) => e.syncStatus === 'pending' && !e.deleted)
+  const todo = all.filter((e) => e.syncStatus === 'pending' || e.syncStatus === 'error')
   for (let i = 0; i < todo.length; i += 50) {
     const batch = todo.slice(i, i + 50)
     const res = await api.post('/sync/push', { entries: batch.map(toPayload) }, opt(15000))
@@ -86,7 +92,9 @@ async function applyServerEntry(s) {
   const cur = await tx.store.get(s.uuid)
   if (cur) {
     if (cur.syncStatus === 'synced') {
-      if (s.revision > (cur.baseRevision ?? 0)) await tx.store.put(fromServer(s))
+      if (s.revision > (cur.baseRevision ?? 0) || s.updatedAt !== cur.updatedAt) {
+        await tx.store.put(fromServer(s))
+      }
     } else if (cur.syncStatus === 'conflict') {
       await tx.store.put({ ...cur, serverVersion: s })
     } // pending atau error: jangan ditimpa, push yang menilai konfliknya
@@ -101,26 +109,44 @@ async function applyServerEntry(s) {
   await tx.done
 }
 
+async function reconcileDeleted(presentUuids) {
+  if (!Array.isArray(presentUuids)) return
+  const live = new Set(presentUuids)
+  const d = await db()
+  const all = await d.getAll('entries')
+  const stale = all.filter((e) => e.syncStatus === 'synced' && !e.deleted && !live.has(e.uuid))
+  if (!stale.length) return
+  const tx = d.transaction('entries', 'readwrite')
+  for (const e of stale) await tx.store.delete(e.uuid)
+  await tx.done
+}
+
 async function pullAll() {
   let since = (await getMeta('lastPull')) || '1970-01-01T00:00:00.000Z'
   let serverTime
+  let presentUuids = null
+  let pulled = false
   for (;;) {
     const res = await api.get('/sync/pull', { params: { since }, ...opt(15000) })
     serverTime = res.data.serverTime
+    if (Array.isArray(res.data.presentUuids)) presentUuids = res.data.presentUuids
+    if (res.data.entries.length > 0) pulled = true
     for (const s of res.data.entries) await applyServerEntry(s)
     const last = res.data.entries[res.data.entries.length - 1]
     if (!res.data.hasMore || !last || last.updatedAt === since) break
     since = last.updatedAt
   }
-  await setMeta('lastPull', serverTime)
+  await reconcileDeleted(presentUuids)
+  const overlapMs = Math.max(0, Date.parse(serverTime) - 2000)
+  await setMeta('lastPull', new Date(overlapMs).toISOString())
+  if (pulled) window.dispatchEvent(new Event('lifelog-remote-sync'))
 }
 
-let running = false
+let activeSync = null
+let rerun = false
 let failures = 0
 
-export async function syncNow() {
-  if (running) return
-  running = true
+async function runSyncOnce() {
   set({ phase: 'syncing', message: '' })
   try {
     const st = await api.get('/auth/status', opt(5000))
@@ -140,8 +166,32 @@ export async function syncNow() {
     if (err.response) set({ phase: 'error', message: err.response.data?.error || 'Kesalahan server' })
     else set({ phase: 'offline', message: err.message })
   } finally {
-    running = false
     await refreshCounts()
+  }
+}
+
+export async function syncNow() {
+  if (activeSync) {
+    rerun = true
+    return activeSync
+  }
+  activeSync = (async () => {
+    try {
+      do {
+        rerun = false
+        await runSyncOnce()
+      } while (rerun)
+    } finally {
+      activeSync = null
+    }
+  })()
+  return activeSync
+}
+
+export async function syncPending() {
+  const all = await (await db()).getAll('entries')
+  if (all.some((e) => e.syncStatus === 'pending' || e.syncStatus === 'error')) {
+    await syncNow()
   }
 }
 

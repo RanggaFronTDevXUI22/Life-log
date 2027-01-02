@@ -1,9 +1,9 @@
 const prisma = require('../utils/prisma');
 const { badRequest, parseId } = require('../utils/helpers');
+const { attachQuestions } = require('../utils/relations');
 
 const TYPES = ['daily', 'weekly', 'monthly', 'yearly'];
 const INPUTS = ['short_text', 'long_text', 'date', 'select', 'mood'];
-const withQuestions = { questions: { orderBy: { position: 'asc' } } };
 
 function shape(t) {
   return {
@@ -72,11 +72,11 @@ async function findOrFail(id) {
 async function getAll(req, res, next) {
   try {
     const where = TYPES.includes(req.query.type) ? { type: req.query.type } : {};
-    const data = await prisma.journalTemplate.findMany({
+    const rows = await prisma.journalTemplate.findMany({
       where,
-      include: withQuestions,
       orderBy: [{ type: 'asc' }, { id: 'asc' }],
     });
+    const data = await attachQuestions(rows);
     res.json(data.map(shape));
   } catch (err) {
     next(err);
@@ -87,13 +87,13 @@ async function getActive(req, res, next) {
   try {
     const { type } = req.params;
     if (!TYPES.includes(type)) throw badRequest('Jenis tidak valid');
-    const data = await prisma.journalTemplate.findFirst({
+    const row = await prisma.journalTemplate.findFirst({
       where: { type, isActive: true },
-      include: withQuestions,
     });
-    if (!data) {
+    if (!row) {
       return res.status(404).json({ error: 'Belum ada template aktif untuk jenis ini' });
     }
+    const [data] = await attachQuestions([row]);
     res.json(shape(data));
   } catch (err) {
     next(err);
@@ -102,11 +102,11 @@ async function getActive(req, res, next) {
 
 async function getOne(req, res, next) {
   try {
-    const data = await prisma.journalTemplate.findUnique({
+    const row = await prisma.journalTemplate.findUnique({
       where: { id: parseId(req.params.id) },
-      include: withQuestions,
     });
-    if (!data) return res.status(404).json({ error: 'Template tidak ditemukan' });
+    if (!row) return res.status(404).json({ error: 'Template tidak ditemukan' });
+    const [data] = await attachQuestions([row]);
     res.json(shape(data));
   } catch (err) {
     next(err);
@@ -123,18 +123,22 @@ async function create(req, res, next) {
     const hasActive = await prisma.journalTemplate.count({ where: { type, isActive: true } });
     const activate = req.body.activate === true || hasActive === 0;
 
-    const data = await prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       if (activate) {
         await tx.journalTemplate.updateMany({
           where: { type, isActive: true },
           data: { isActive: false },
         });
       }
-      return tx.journalTemplate.create({
-        data: { type, name, isActive: activate, questions: { create: questions } },
-        include: withQuestions,
+      const tpl = await tx.journalTemplate.create({
+        data: { type, name, isActive: activate },
       });
+      await tx.templateQuestion.createMany({
+        data: questions.map((q) => ({ ...q, templateId: tpl.id })),
+      });
+      return tpl;
     });
+    const [data] = await attachQuestions([created]);
     res.status(201).json(shape(data));
   } catch (err) {
     next(err);
@@ -148,11 +152,18 @@ async function update(req, res, next) {
     const name = validateName(req.body.name);
     const questions = validateQuestions(req.body.questions);
 
-    const data = await prisma.journalTemplate.update({
-      where: { id },
-      data: { name, questions: { deleteMany: {}, create: questions } },
-      include: withQuestions,
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.templateQuestion.deleteMany({ where: { templateId: id } });
+      const tpl = await tx.journalTemplate.update({
+        where: { id },
+        data: { name },
+      });
+      await tx.templateQuestion.createMany({
+        data: questions.map((q) => ({ ...q, templateId: id })),
+      });
+      return tpl;
     });
+    const [data] = await attachQuestions([updated]);
     res.json(shape(data));
   } catch (err) {
     next(err);
@@ -164,7 +175,7 @@ async function activate(req, res, next) {
     const id = parseId(req.params.id);
     const t = await findOrFail(id);
 
-    const data = await prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       await tx.journalTemplate.updateMany({
         where: { type: t.type, isActive: true },
         data: { isActive: false },
@@ -172,9 +183,9 @@ async function activate(req, res, next) {
       return tx.journalTemplate.update({
         where: { id },
         data: { isActive: true },
-        include: withQuestions,
       });
     });
+    const [data] = await attachQuestions([updated]);
     res.json(shape(data));
   } catch (err) {
     next(err);

@@ -1,7 +1,8 @@
+const crypto = require('crypto');
 const prisma = require('../utils/prisma');
 const { badRequest, parseId } = require('../utils/helpers');
 const { periodFor, periodFromKey } = require('../utils/periods');
-const { attachAnswers } = require('../utils/relations');
+const { attachAnswers, attachQuestions } = require('../utils/relations');
 
 const TYPES = ['daily', 'weekly', 'monthly', 'yearly'];
 
@@ -150,11 +151,12 @@ async function save(req, res, next) {
     if (existing) {
       structure = existing.answers;
     } else {
-      template = await prisma.journalTemplate.findFirst({
+      const tpl = await prisma.journalTemplate.findFirst({
         where: { type, isActive: true },
-        include: { questions: { orderBy: { position: 'asc' } } },
       });
-      if (!template) throw badRequest('Belum ada template aktif untuk jenis ini');
+      if (!tpl) throw badRequest('Belum ada template aktif untuk jenis ini');
+      const [withQs] = await attachQuestions([tpl]);
+      template = withQs;
       structure = template.questions;
     }
 
@@ -176,7 +178,7 @@ async function save(req, res, next) {
       }
     }
 
-    // 4. Simpan. Entri baru dibuat sekali jalan bersama jawabannya.
+    // 4. Simpan. Entri baru dibuat sekali jalan bersama jawabannya lewat query datar.
     async function update(entry) {
       await prisma.$transaction([
         ...entry.answers
@@ -184,7 +186,12 @@ async function save(req, res, next) {
           .map((a) => prisma.journalAnswer.update({ where: { id: a.id }, data: { value: values.get(a.position) } })),
         prisma.journalEntry.update({
           where: { id: entry.id },
-          data: { status: entry.status === 'final' && status === 'draft' ? 'final' : status },
+          data: {
+            uuid: entry.uuid || crypto.randomUUID(),
+            status: entry.status === 'final' && status === 'draft' ? 'final' : status,
+            revision: { increment: 1 },
+            updatedAt: new Date(),
+          },
         }),
       ]);
       return entry.id;
@@ -196,17 +203,24 @@ async function save(req, res, next) {
       id = await update(existing);
     } else {
       try {
-        const e = await prisma.journalEntry.create({
-          data: {
-            type,
-            periodKey,
-            periodStart: period.periodStart,
-            periodEnd: period.periodEnd,
-            status,
-            templateId: template.id,
-            templateName: template.name,
-            answers: {
-              create: structure.map((q) => ({
+        id = await prisma.$transaction(async (tx) => {
+          const e = await tx.journalEntry.create({
+            data: {
+              uuid: crypto.randomUUID(),
+              type,
+              periodKey,
+              periodStart: period.periodStart,
+              periodEnd: period.periodEnd,
+              status,
+              templateId: template.id,
+              templateName: template.name,
+              updatedAt: new Date(),
+            },
+          });
+          if (structure.length) {
+            await tx.journalAnswer.createMany({
+              data: structure.map((q) => ({
+                entryId: e.id,
                 questionId: q.id,
                 label: q.label,
                 inputType: q.inputType,
@@ -215,10 +229,10 @@ async function save(req, res, next) {
                 position: q.position,
                 value: values.get(q.position) ?? '',
               })),
-            },
-          },
+            });
+          }
+          return e.id;
         });
-        id = e.id;
         created = true;
       } catch (err) {
         if (err.code !== 'P2002') throw err;

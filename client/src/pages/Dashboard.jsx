@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
+import { syncPending } from '../lib/sync'
 
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -63,12 +64,14 @@ function Dashboard() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([
-      api.get('/stats/overview'),
-      api.get('/journals', { params: { limit: 3 } }),
-      ...['weekly', 'monthly', 'yearly'].map((t) => api.get('/journals', { params: { type: t, limit: 1 } })),
-      ...months.map((m) => api.get(`/stats/calendar/${m}`)),
-    ])
+    syncPending()
+      .catch(() => {})
+      .then(() => Promise.all([
+        api.get('/stats/overview'),
+        api.get('/journals', { params: { limit: 3 } }),
+        ...['weekly', 'monthly', 'yearly'].map((t) => api.get('/journals', { params: { type: t, limit: 1 } })),
+        ...months.map((m) => api.get(`/stats/calendar/${m}`)),
+      ]))
       .then(([o, j, rw, rm, ry, ...cals]) => {
         if (cancelled) return
         const marks = {}

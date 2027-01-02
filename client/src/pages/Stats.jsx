@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import api, { getErrorMessage } from '../api/client'
+import { syncPending } from '../lib/sync'
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 
@@ -22,7 +23,13 @@ function Stats() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get('/stats/overview').then((r) => setOverview(r.data)).catch((e) => setError(getErrorMessage(e)))
+    let cancelled = false
+    syncPending()
+      .catch(() => {})
+      .then(() => api.get('/stats/overview'))
+      .then((r) => !cancelled && setOverview(r.data))
+      .catch((e) => !cancelled && setError(getErrorMessage(e)))
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {

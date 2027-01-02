@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
+import { syncPending } from '../lib/sync'
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄']
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
@@ -25,8 +26,9 @@ function Calendar() {
 
   useEffect(() => {
     let cancelled = false
-    api
-      .get(`/stats/calendar/${month}`)
+    syncPending()
+      .catch(() => {})
+      .then(() => api.get(`/stats/calendar/${month}`))
       .then((res) => {
         if (!cancelled) {
           setError('')
