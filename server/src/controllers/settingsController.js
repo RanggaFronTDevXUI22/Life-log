@@ -28,10 +28,11 @@ async function update(req, res, next) {
       }
       const value = rawVal === null || rawVal === undefined ? '' : String(rawVal);
       if (value.length > 2000) throw badRequest(`Nilai "${key}" terlalu panjang (maksimal 2000 karakter)`);
+      const now = new Date();
       return prisma.appSetting.upsert({
         where: { key },
-        create: { key, value },
-        update: { value },
+        create: { key, value, updatedAt: now },
+        update: { value, updatedAt: now },
       });
     });
 

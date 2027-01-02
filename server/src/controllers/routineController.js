@@ -47,6 +47,7 @@ async function ensureBaseTemplate() {
       description: 'Template aktivitas harian utama',
       dayType: 'all',
       isActive: true,
+      updatedAt: new Date(),
     },
   });
 }
@@ -84,7 +85,7 @@ async function createTemplate(req, res, next) {
     }
 
     const created = await prisma.routineTemplate.create({
-      data: { kind, name, description, weekday, dayType, isActive: req.body?.isActive !== false },
+      data: { kind, name, description, weekday, dayType, isActive: req.body?.isActive !== false, updatedAt: new Date() },
     });
     res.status(201).json({ ...created, activities: [] });
   } catch (err) {
@@ -124,6 +125,7 @@ async function updateTemplate(req, res, next) {
         dayType,
         weekday,
         isActive: typeof req.body?.isActive === 'boolean' ? req.body.isActive : existing.isActive,
+        updatedAt: new Date(),
       },
     });
     const [withActs] = await attachActivities([updated]);
@@ -186,6 +188,7 @@ async function saveActivities(req, res, next) {
         durationMinutes,
         isEnabled: a.isEnabled !== false,
         position: i,
+        updatedAt: new Date(),
       };
     });
 

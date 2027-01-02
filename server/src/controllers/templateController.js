@@ -131,7 +131,7 @@ async function create(req, res, next) {
         });
       }
       const tpl = await tx.journalTemplate.create({
-        data: { type, name, isActive: activate },
+        data: { type, name, isActive: activate, updatedAt: new Date() },
       });
       await tx.templateQuestion.createMany({
         data: questions.map((q) => ({ ...q, templateId: tpl.id })),
@@ -156,7 +156,7 @@ async function update(req, res, next) {
       await tx.templateQuestion.deleteMany({ where: { templateId: id } });
       const tpl = await tx.journalTemplate.update({
         where: { id },
-        data: { name },
+        data: { name, updatedAt: new Date() },
       });
       await tx.templateQuestion.createMany({
         data: questions.map((q) => ({ ...q, templateId: id })),
